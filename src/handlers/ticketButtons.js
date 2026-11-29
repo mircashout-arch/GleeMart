@@ -9,6 +9,16 @@ import { InteractionHelper } from '../utils/interactionHelper.js';
 import { checkRateLimit } from '../utils/rateLimiter.js';
 import { replyUserError, ErrorTypes, handleInteractionError, createError } from '../utils/errorHandler.js';
 import { getTicketPermissionContext } from '../utils/ticket/ticketPermissions.js';
+import {
+  buildGroupLinkReceivedEmbed,
+  buildUnlockButtons,
+  buildUnlockHelpEmbed,
+  buildScreenshotPromptEmbed,
+  buildScreenshotButtons,
+  buildReviewHelpEmbed,
+  buildStaffReviewEmbed,
+  buildStaffReviewButtons,
+} from '../utils/uberEatsFlow.js';
 
 function escapeHtml(text) {
   if (!text) return '';
@@ -100,6 +110,19 @@ async function ensureTicketPermission(interaction, client, actionLabel, options 
     return null;
   }
 
+  return context;
+}
+
+
+async function assertUberEatsCustomer(interaction, client, actionLabel) {
+  const context = await getTicketPermissionContext({ client, interaction });
+  if (!context.ticketData || String(context.ticketData.userId) !== String(interaction.user.id)) {
+    throw createError(
+      'Uber Eats customer permission denied',
+      ErrorTypes.PERMISSION,
+      `Only the customer who opened this ticket can ${actionLabel}.`,
+    );
+  }
   return context;
 }
 
@@ -775,7 +798,13 @@ export {
   uberEatsEligibleChainsHandler,
   uberEatsAnonymousToggleHandler,
   uberEatsGroupLinkHandler,
-  uberEatsFinalTotalHandler,
   uberEatsGroupLinkModalHandler,
-  uberEatsFinalTotalModalHandler,
+  uberEatsGroupUnlockHandler,
+  uberEatsGroupUnlockHelpHandler,
+  uberEatsReviewHelpHandler,
+  uberEatsStaffVerifyHandler,
+  uberEatsStaffDeclineHandler,
+  uberEatsStaffRequestScreenshotHandler,
+  uberEatsEditOrderDetailsHandler,
+  uberEatsEditOrderDetailsModalHandler,
 };
