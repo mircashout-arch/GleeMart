@@ -667,28 +667,6 @@ const uberEatsAnonymousToggleHandler = {
   },
 };
 
-const uberEatsFinalTotalHandler = {
-  name: 'ubereats_final_total',
-  async execute(interaction) {
-    if (!(await ensureGuildContext(interaction))) return;
-
-    const modal = new ModalBuilder()
-      .setCustomId('ubereats_final_total_modal')
-      .setTitle('Final Uber Eats Total');
-
-    const totalInput = new TextInputBuilder()
-      .setCustomId('final_total')
-      .setLabel('Final total shown at checkout')
-      .setStyle(TextInputStyle.Short)
-      .setPlaceholder('30.00')
-      .setRequired(true)
-      .setMaxLength(20);
-
-    modal.addComponents(new ActionRowBuilder().addComponents(totalInput));
-    await interaction.showModal(modal);
-  },
-};
-
 const claimTicketHandler = {
   name: 'ticket_claim',
   async execute(interaction, client) {
