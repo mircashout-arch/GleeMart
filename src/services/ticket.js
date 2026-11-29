@@ -130,8 +130,8 @@ function buildTicketControlRow({ claimedBy = null } = {}) {
   );
 }
 
-export const getUserTicketCount = wrapServiceBoundary(async function getUserTicketCount(guildId, userId) {
-  return await getOpenTicketCountForUser(guildId, userId);
+export const getUserTicketCount = wrapServiceBoundary(async function getUserTicketCount(guildId, userId, guild = null) {
+  return await getOpenTicketCountForUser(guildId, userId, guild);
 }, {
   service: TICKET_SERVICE,
   operation: 'getUserTicketCount',
@@ -895,6 +895,12 @@ export async function deleteTicket(channel, deleter) {
 
         try {
           await channel.delete('Ticket deleted permanently');
+          // Remove the database record after the Discord channel is actually deleted.
+          // Without this, a manually deleted or button-deleted channel can remain as
+          // an "open" ticket forever and block the user's next ticket creation.
+          await deleteTicketData(channel.guild.id, channel.id).catch((cleanupError) => {
+            logger.warn(`Could not remove deleted ticket record ${channel.id}: ${cleanupError.message}`);
+          });
           logger.info('✅ Channel deleted', {
             channelId: channel.id,
             channelName: channel.name,
