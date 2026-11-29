@@ -86,8 +86,7 @@ export default {
                 iconURL: interaction.client.user?.displayAvatarURL({ extension: 'png', size: 128 }),
             })
             .setTitle('60% OFF Uber Eats — Delivery Only')
-            .setDescription(panelMessage.replace(':svc_ubereats: ', '🟢 '))
-            .setThumbnail(interaction.client.user?.displayAvatarURL({ extension: 'png', size: 128 }))
+            .setDescription(panelMessage)
             .setColor('#00D084')
             .setFooter({ text: 'GleeMart • Uber Eats Delivery' });
 
