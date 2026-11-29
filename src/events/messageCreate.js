@@ -8,6 +8,8 @@ import { supportsPrefixExecution, executePrefixCommand, resolvePrefixAccessKey }
 import { resolveCommandAlias, resolveSubcommandAlias } from '../config/commands/commandAliases.js';
 import { getPrefixRestriction } from '../config/commands/prefixRestrictions.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
+import { getTicketData, saveTicketData } from '../utils/database.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { getCommandPrefix, getBotMessage, isBotOwner, isCommandCategoryEnabled, isMaintenanceMode } from '../config/bot.js';
 import { enforceAbuseProtection, formatCooldownDuration } from '../utils/abuseProtection.js';
 import { createEmbed } from '../utils/embeds.js';
@@ -29,6 +31,9 @@ export default {
       if (message.author.bot || !message.guild) return;
 
       logger.debug(`Message received from ${message.author.tag}: ${message.content}`);
+
+      const uberEatsFlowProcessed = await handleUberEatsCheckoutFlow(message);
+      if (uberEatsFlowProcessed) return;
 
       const countingProcessed = await handleCountingGame(message, client);
       if (countingProcessed) {
@@ -249,5 +254,49 @@ async function handleLeveling(message, client) {
     }
   } catch (error) {
     logger.error('Error handling leveling for message:', error);
+  }
+}
+async function handleUberEatsCheckoutFlow(message) {
+  try {
+    const ticketData = await getTicketData(message.guild.id, message.channel.id);
+    const flow = ticketData?.uberEatsFlow;
+    if (!flow || ticketData.userId !== message.author.id) return false;
+
+    if (flow.stage === 'awaiting_screenshot') {
+      const imageAttachment = [...message.attachments.values()].find((attachment) =>
+        attachment.contentType?.startsWith('image/')
+      );
+
+      if (!imageAttachment) return false;
+
+      await saveTicketData(message.guild.id, message.channel.id, {
+        ...ticketData,
+        uberEatsFlow: {
+          ...flow,
+          stage: 'awaiting_total',
+          screenshotUrl: imageAttachment.url,
+          screenshotSubmittedAt: new Date().toISOString(),
+        },
+      });
+
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId('ubereats_final_total')
+          .setLabel('Enter Final Uber Eats Total')
+          .setStyle(ButtonStyle.Success)
+          .setEmoji('💰')
+      );
+
+      await message.channel.send({
+        content: `<@${message.author.id}> ✅ **Screenshot received.** Click below and enter the final total shown at Uber Eats checkout. GleeMart will calculate the amount after **60% OFF**.`,
+        components: [row],
+      });
+      return true;
+    }
+
+    return false;
+  } catch (error) {
+    logger.error('Error handling Uber Eats checkout flow:', error);
+    return false;
   }
 }
