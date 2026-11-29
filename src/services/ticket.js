@@ -232,10 +232,13 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
     
     const priorityInfo = PRIORITY_MAP[priority] || PRIORITY_MAP.none;
     
+    const isUberEatsTicket = config.uberEatsDeliveryGuideEnabled === true;
     const embed = createEmbed({
-      title: `Ticket #${ticketNumber}`,
-      description: `${member.toString()}, thanks for creating a ticket!\n\n**Reason:** ${reason}\n**Priority:** ${priorityInfo.emoji} ${priorityInfo.label}`,
-      color: priorityInfo.color,
+      title: isUberEatsTicket ? 'GleeMart — Uber Eats Delivery Order' : `Ticket #${ticketNumber}`,
+      description: isUberEatsTicket
+        ? `${member.toString()}, welcome to GleeMart. Your Uber Eats delivery order is ready to begin.\\n\\n**Minimum order:** $30\\n**Discount:** 60% OFF\\n**Payment:** Chime • Zelle • Crypto`
+        : `${member.toString()}, thanks for creating a ticket!\\n\\n**Reason:** ${reason}\\n**Priority:** ${priorityInfo.emoji} ${priorityInfo.label}`,
+      color: isUberEatsTicket ? '#00D084' : priorityInfo.color,
       fields: [
         { name: 'Status', value: '🟢 Open', inline: true },
         { name: 'Claimed By', value: 'Not claimed', inline: true },
