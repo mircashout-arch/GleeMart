@@ -28,7 +28,7 @@ Your favorites, for less. Open a ticket and we’ll guide you through your order
 4. GleeMart will calculate your price with **60% OFF**.
 
 :cur_money_bag: **Accepted Payments**
-💚 **Chime** • 💙 **Zelle** • 🪙 **Crypto**
+**Chime** • **Zelle** • **Crypto**
 
 👑 **Your Team**
 <@754770403049865237>`;
@@ -94,7 +94,7 @@ export default {
             new ButtonBuilder()
                 .setCustomId('create_ticket')
                 .setLabel(guildConfig.ticketButtonLabel || 'Create Ticket')
-                .setStyle(ButtonStyle.Primary)
+                .setStyle(ButtonStyle.Success)
                 .setEmoji('📩'),
         );
 
