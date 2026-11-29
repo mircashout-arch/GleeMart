@@ -252,7 +252,7 @@ const uberEatsGroupLinkModalHandler = {
       // hostname/path instead of relying on a brittle string regex.
       const groupLink = interaction.fields
         .getTextInputValue('group_link')
-        .replace(/[\\u200B-\\u200D\\uFEFF]/g, '')
+        .replace(/[\u200B-\u200D\uFEFF]/g, '')
         .trim()
         .replace(/^<|>$/g, '');
 
