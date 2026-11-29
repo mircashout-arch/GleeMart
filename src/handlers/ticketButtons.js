@@ -355,6 +355,7 @@ const uberEatsGroupUnlockHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const context = await assertUberEatsCustomer(interaction, client, 'confirm that you unlocked the group order');
       if (context.ticketData.uberEatsFlow?.stage !== 'awaiting_unlock') {
         return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The group-order unlock step is not currently waiting for confirmation.' });
@@ -369,10 +370,11 @@ const uberEatsGroupUnlockHandler = {
         },
       });
 
-      await interaction.reply({
+      await interaction.channel.send({
         embeds: [buildScreenshotPromptEmbed(interaction.guild)],
         components: buildScreenshotButtons(),
       });
+      await interaction.editReply({ content: 'Group order unlock confirmed.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_group_unlock' });
     }
@@ -384,8 +386,10 @@ const uberEatsGroupUnlockHelpHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       await assertUberEatsCustomer(interaction, client, 'view help for this step');
-      await interaction.reply({ embeds: [buildUnlockHelpEmbed(interaction.guild)] });
+      await interaction.channel.send({ embeds: [buildUnlockHelpEmbed(interaction.guild)] });
+      await interaction.editReply({ content: 'Help posted in this ticket.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_group_unlock_help' });
     }
@@ -397,8 +401,10 @@ const uberEatsReviewHelpHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       await assertUberEatsCustomer(interaction, client, 'view help for this step');
-      await interaction.reply({ embeds: [buildReviewHelpEmbed(interaction.guild)] });
+      await interaction.channel.send({ embeds: [buildReviewHelpEmbed(interaction.guild)] });
+      await interaction.editReply({ content: 'Help posted in this ticket.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_review_help' });
     }
@@ -498,6 +504,8 @@ const uberEatsEditOrderDetailsModalHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
+      const deferSuccess = await InteractionHelper.safeDefer(interaction, { flags: MessageFlags.Ephemeral });
+      if (!deferSuccess) return;
       const context = await assertUberEatsCustomer(interaction, client, 'edit the order details');
       const details = interaction.fields.getTextInputValue('order_details').trim();
       await saveTicketData(interaction.guildId, interaction.channelId, {
@@ -508,9 +516,10 @@ const uberEatsEditOrderDetailsModalHandler = {
           orderDetailsUpdatedAt: new Date().toISOString(),
         },
       });
-      await interaction.reply({
+      await interaction.channel.send({
         embeds: [buildUberEatsFlowEmbed(interaction.guild, 'Order Details Updated', 'Your updated order details were saved to this ticket. Staff can use the corrected details when reviewing the checkout.')],
       });
+      await interaction.editReply({ content: 'Your order details were updated.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_edit_order_details' });
     }
@@ -522,6 +531,7 @@ const uberEatsFinalTotalHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const context = await assertUberEatsCustomer(interaction, client, 'continue the automatic checkout flow');
       await saveTicketData(interaction.guildId, interaction.channelId, {
         ...context.ticketData,
@@ -530,10 +540,11 @@ const uberEatsFinalTotalHandler = {
           stage: 'awaiting_screenshot',
         },
       });
-      await interaction.reply({
+      await interaction.channel.send({
         embeds: [buildScreenshotPromptEmbed(interaction.guild)],
         components: buildScreenshotButtons(),
       });
+      await interaction.editReply({ content: 'The checkout total is now handled automatically from your screenshot.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_final_total' });
     }
