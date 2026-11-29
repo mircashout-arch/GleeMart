@@ -1161,55 +1161,6 @@ const lyftConfirmRideHandler = {
   },
 };
 
-const lyftRideTypeHandler = {
-  name: 'lyft_ride_type',
-  async execute(interaction, client) {
-    try {
-      if (!(await ensureGuildContext(interaction))) return;
-      const context = await assertLyftCustomer(interaction, client, 'select a ride type');
-      const rideType = interaction.values?.[0];
-
-      if (!['Regular', 'XL', 'Black Truck (Luxury)'].includes(rideType)) {
-        await interaction.reply({
-          content: 'Please select a valid Lyft ride type.',
-          flags: MessageFlags.Ephemeral,
-        });
-        return;
-      }
-
-      await interaction.deferUpdate();
-
-      const flow = context.ticketData.lyftFlow || {};
-      const updatedFlow = {
-        ...flow,
-        stage: 'ride_details',
-        rideType,
-        rideTypeSelectedAt: new Date().toISOString(),
-      };
-
-      await saveTicketData(interaction.guildId, interaction.channelId, {
-        ...context.ticketData,
-        service: 'lyft',
-        lyftFlow: updatedFlow,
-      });
-
-      await interaction.message.edit({
-        embeds: [buildLyftRideDetailsStep(interaction.guild, updatedFlow)],
-        components: [
-          buildLyftRideTypeSelect(rideType),
-          ...buildLyftConfirmButtons(),
-        ],
-      });
-    } catch (error) {
-      await handleInteractionError(interaction, error, {
-        type: 'select_menu',
-        customId: interaction.customId,
-        handler: 'lyft_ride_type',
-      });
-    }
-  },
-};
-
 const lyftBackStartHandler = {
   name: 'lyft_back_start',
   async execute(interaction, client) {
@@ -1573,7 +1524,6 @@ export {
   lyftEditRideDetailsHandler,
   lyftEditRideModalHandler,
   lyftConfirmRideHandler,
-  lyftRideTypeHandler,
   lyftBackStartHandler,
   lyftBackPickupHandler,
   lyftHelpHandler,
