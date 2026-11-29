@@ -322,7 +322,7 @@ const uberEatsGroupLinkModalHandler = {
         ...ticketData,
         uberEatsFlow: {
           ...(ticketData.uberEatsFlow || {}),
-          stage: 'awaiting_unlock',
+          stage: 'awaiting_screenshot',
           groupLink,
           groupLinkSubmittedAt: new Date().toISOString(),
         },
@@ -348,7 +348,7 @@ const uberEatsGroupLinkModalHandler = {
 
       await interaction.editReply({
         embeds: [buildGroupLinkReceivedEmbed(interaction.guild, groupLink)],
-        components: buildUnlockButtons(),
+        components: buildScreenshotButtons(),
       });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_group_link' });
