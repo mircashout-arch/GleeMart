@@ -218,6 +218,93 @@ const closeTicketHandler = {
   }
 };
 
+const uberEatsGroupLinkModalHandler = {
+  name: 'ubereats_group_link_modal',
+  async execute(interaction) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+
+      const ticketData = await getTicketData(interaction.guildId, interaction.channelId);
+      if (!ticketData) {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'This is not a ticket channel.' });
+      }
+
+      const groupLink = interaction.fields.getTextInputValue('group_link').trim();
+      if (!/^https?:\\/\\/(www\\.)?ubereats\\.com\\//i.test(groupLink)) {
+        return await replyUserError(interaction, {
+          type: ErrorTypes.VALIDATION,
+          message: 'Please send a valid Uber Eats group-order link.',
+        });
+      }
+
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...ticketData,
+        uberEatsFlow: {
+          ...(ticketData.uberEatsFlow || {}),
+          stage: 'awaiting_screenshot',
+          groupLink,
+          groupLinkSubmittedAt: new Date().toISOString(),
+        },
+      });
+
+      await interaction.reply({
+        content: '🔗 **Group link received.** Open the link, build your delivery order, and when you reach checkout, send a **screenshot of the final Uber Eats total** in this ticket.',
+      });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_group_link' });
+    }
+  },
+};
+
+const uberEatsFinalTotalModalHandler = {
+  name: 'ubereats_final_total_modal',
+  async execute(interaction) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+
+      const ticketData = await getTicketData(interaction.guildId, interaction.channelId);
+      if (!ticketData) {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'This is not a ticket channel.' });
+      }
+
+      const raw = interaction.fields.getTextInputValue('final_total').replace(/[$,\\s]/g, '');
+      const finalTotal = Number(raw);
+      if (!Number.isFinite(finalTotal) || finalTotal <= 0) {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Enter a valid final total, such as 42.50.' });
+      }
+
+      const customerTotal = Math.round(finalTotal * 0.4 * 100) / 100;
+
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...ticketData,
+        uberEatsFlow: {
+          ...(ticketData.uberEatsFlow || {}),
+          stage: 'payment_pending',
+          finalTotal,
+          customerTotal,
+          calculatedAt: new Date().toISOString(),
+        },
+      });
+
+      await interaction.reply({
+        embeds: [successEmbed(
+          'GleeMart Total',
+          [
+            `Uber Eats final total: **${finalTotal.toFixed(2)}**`,
+            `GleeMart price after **60% OFF**: **${customerTotal.toFixed(2)}**`,
+            '',
+            '**Payment methods:** Chime • Zelle • Crypto',
+            '',
+            'Please wait for GleeMart staff to confirm payment instructions before sending payment.',
+          ].join('\\n')
+        )],
+      });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_final_total' });
+    }
+  },
+};
+
 const closeTicketModalHandler = {
   name: 'ticket_close_modal',
   async execute(interaction, client) {
