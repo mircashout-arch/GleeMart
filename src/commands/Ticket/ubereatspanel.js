@@ -33,9 +33,11 @@ Your favorites, for less. Open a ticket and we’ll guide you through your order
 👑 **Your Team**
 <@754770403049865237>`;
 
-function resolveCustomEmojis(guild, message) {
+function resolveCustomEmojis(guild, client, message) {
     return message.replace(/:([a-zA-Z0-9_]+):/g, (match, name) => {
-        const emoji = guild.emojis.cache.find((item) => item.name === name);
+        const emoji =
+            guild.emojis.cache.find((item) => item.name === name) ||
+            client.emojis.cache.find((item) => item.name === name);
         return emoji ? emoji.toString() : match;
     });
 }
@@ -78,15 +80,23 @@ export default {
             });
         }
 
-        const panelMessage = resolveCustomEmojis(interaction.guild, PANEL_MESSAGE);
+        const panelMessage = resolveCustomEmojis(interaction.guild, interaction.client, PANEL_MESSAGE);
+
+        const gleemartAvatar = interaction.client.user?.displayAvatarURL({ extension: 'png', size: 256 });
 
         const embed = new EmbedBuilder()
             .setAuthor({
                 name: 'GleeMart — Powered by Uber Eats',
-                iconURL: interaction.client.user?.displayAvatarURL({ extension: 'png', size: 128 }),
+                iconURL: gleemartAvatar,
             })
-            .setTitle('60% OFF Uber Eats — Delivery Only')
-            .setDescription(panelMessage)
+            .setTitle(resolveCustomEmojis(
+                interaction.guild,
+                interaction.client,
+                ':svc_ubereats: **60% OFF Uber Eats — Delivery Only**',
+            ))
+            .setDescription(panelMessage.replace(':svc_ubereats: **60% OFF Uber Eats — Delivery Only**\n', ''))
+            .setThumbnail(gleemartAvatar)
+            .setColor('#00D084')
             .setColor('#00D084')
             .setFooter({ text: 'GleeMart • Uber Eats Delivery' });
 
