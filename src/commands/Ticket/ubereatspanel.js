@@ -83,7 +83,7 @@ export default {
         const panelBody = PANEL_MESSAGE.replace(/^:svc_ubereats: \*\*60% OFF Uber Eats — Delivery Only\*\*\n/, '');
         const panelMessage = resolveCustomEmojis(interaction.guild, interaction.client, panelBody);
 
-        const uberEatsLogo = 'https://www.ubereats.com/favicon.ico';
+        const uberEatsLogo = 'https://upload.wikimedia.org/wikipedia/commons/9/9c/Uber_Eats.png';
 
         const embed = new EmbedBuilder()
             .setAuthor({
