@@ -14,7 +14,7 @@ export function buildLyftFlowEmbed(guild, title, description) {
     .setFooter({ text: 'GleeMart · Lyft · Private ride support' });
 }
 
-export function buildLyftInitialGuide(guild) {
+export function buildLyftInitialGuide(guild, member = null) {
   const embed = buildLyftFlowEmbed(guild, 'Lyft · Ride Services · Guided Checkout', [
     '**55% off your ride.**',
     '',
@@ -31,7 +31,7 @@ export function buildLyftInitialGuide(guild) {
     'Ride Services',
     '',
     '**Customer**',
-    'Your Discord account is shown in this private ticket.',
+    member ? `${member} (customer)` : 'Your Discord account is shown in this private ticket.',
     '',
     '**Public checkout privacy** · Anonymous is **ON** by default. Leave it on to hide your identity from checkout posts, or turn it OFF to show who ordered. Staff still sees your private ticket details.',
   ].join('\n'));
