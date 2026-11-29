@@ -8,12 +8,21 @@ import { supportsPrefixExecution, executePrefixCommand, resolvePrefixAccessKey }
 import { resolveCommandAlias, resolveSubcommandAlias } from '../config/commands/commandAliases.js';
 import { getPrefixRestriction } from '../config/commands/prefixRestrictions.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
-import { getTicketData, saveTicketData } from '../utils/database.js';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { getCommandPrefix, getBotMessage, isBotOwner, isCommandCategoryEnabled, isMaintenanceMode } from '../config/bot.js';
 import { enforceAbuseProtection, formatCooldownDuration } from '../utils/abuseProtection.js';
 import { createEmbed } from '../utils/embeds.js';
+import { getTicketData, saveTicketData } from '../utils/database.js';
 import { isCommandEnabled } from '../services/commandAccessService.js';
+import {
+  buildUberEatsFlowEmbed,
+  buildPaymentResultEmbed,
+  buildStaffReviewEmbed,
+  buildStaffReviewButtons,
+  buildRetryScreenshotEmbed,
+  ocrImageUrl,
+  extractFinalTotalFromOcr,
+} from '../utils/uberEatsFlow.js';
 import {
   getCountingGameConfig,
   saveCountingGameConfig,
@@ -262,39 +271,73 @@ async function handleUberEatsCheckoutFlow(message) {
     const flow = ticketData?.uberEatsFlow;
     if (!flow || ticketData.userId !== message.author.id) return false;
 
-    if (flow.stage === 'awaiting_screenshot') {
-      const imageAttachment = [...message.attachments.values()].find((attachment) =>
-        attachment.contentType?.startsWith('image/')
-      );
+    if (flow.stage !== 'awaiting_screenshot') return false;
 
-      if (!imageAttachment) return false;
+    const imageAttachment = [...message.attachments.values()].find((attachment) =>
+      attachment.contentType?.startsWith('image/')
+    );
+
+    if (!imageAttachment) return false;
+
+    const processingMessage = await message.channel.send({
+      embeds: [
+        buildUberEatsFlowEmbed(
+          message.guild,
+          'Checking Checkout Screenshot',
+          'GleeMart is reading the Uber Eats checkout screenshot for the final **Total**. Please do not send another screenshot while this one is being checked.',
+        ),
+      ],
+    });
+
+    try {
+      const ocrText = await ocrImageUrl(imageAttachment.url);
+      const extracted = extractFinalTotalFromOcr(ocrText);
+
+      if (!extracted) {
+        await processingMessage.edit({
+          embeds: [buildRetryScreenshotEmbed(message.guild)],
+        });
+        return true;
+      }
+
+      const finalTotal = extracted.amount;
+      const customerTotal = Math.round(finalTotal * 0.4 * 100) / 100;
 
       await saveTicketData(message.guild.id, message.channel.id, {
         ...ticketData,
         uberEatsFlow: {
           ...flow,
-          stage: 'awaiting_total',
+          stage: 'staff_review',
           screenshotUrl: imageAttachment.url,
           screenshotSubmittedAt: new Date().toISOString(),
+          finalTotal,
+          customerTotal,
+          calculatedAt: new Date().toISOString(),
         },
       });
 
-      const row = new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setCustomId('ubereats_final_total')
-          .setLabel('Enter Final Uber Eats Total')
-          .setStyle(ButtonStyle.Success)
-          .setEmoji('💰')
-      );
+      await processingMessage.edit({
+        embeds: [buildPaymentResultEmbed(message.guild, finalTotal, customerTotal)],
+      });
 
       await message.channel.send({
-        content: `<@${message.author.id}> ✅ **Screenshot received.** Click below and enter the final total shown at Uber Eats checkout. GleeMart will calculate the amount after **60% OFF**.`,
-        components: [row],
+        embeds: [buildStaffReviewEmbed(message.guild, imageAttachment.url)],
+        components: buildStaffReviewButtons(),
+      });
+
+      return true;
+    } catch (ocrError) {
+      logger.warn('Uber Eats checkout OCR failed:', {
+        error: ocrError.message,
+        guildId: message.guild.id,
+        channelId: message.channel.id,
+      });
+
+      await processingMessage.edit({
+        embeds: [buildRetryScreenshotEmbed(message.guild)],
       });
       return true;
     }
-
-    return false;
   } catch (error) {
     logger.error('Error handling Uber Eats checkout flow:', error);
     return false;

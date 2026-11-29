@@ -9,6 +9,18 @@ import { InteractionHelper } from '../utils/interactionHelper.js';
 import { checkRateLimit } from '../utils/rateLimiter.js';
 import { replyUserError, ErrorTypes, handleInteractionError, createError } from '../utils/errorHandler.js';
 import { getTicketPermissionContext } from '../utils/ticket/ticketPermissions.js';
+import {
+  buildGroupLinkReceivedEmbed,
+  buildUnlockButtons,
+  buildUnlockHelpEmbed,
+  buildScreenshotPromptEmbed,
+  buildScreenshotButtons,
+  buildReviewHelpEmbed,
+  buildStaffReviewEmbed,
+  buildStaffReviewButtons,
+  buildUberEatsFlowEmbed,
+  buildRetryScreenshotEmbed,
+} from '../utils/uberEatsFlow.js';
 
 function escapeHtml(text) {
   if (!text) return '';
@@ -100,6 +112,19 @@ async function ensureTicketPermission(interaction, client, actionLabel, options 
     return null;
   }
 
+  return context;
+}
+
+
+async function assertUberEatsCustomer(interaction, client, actionLabel) {
+  const context = await getTicketPermissionContext({ client, interaction });
+  if (!context.ticketData || String(context.ticketData.userId) !== String(interaction.user.id)) {
+    throw createError(
+      'Uber Eats customer permission denied',
+      ErrorTypes.PERMISSION,
+      `Only the customer who opened this ticket can ${actionLabel}.`,
+    );
+  }
   return context;
 }
 
@@ -241,28 +266,20 @@ const uberEatsGroupLinkModalHandler = {
   async execute(interaction) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-
       const ticketData = await getTicketData(interaction.guildId, interaction.channelId);
       if (!ticketData) {
         return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'This is not a ticket channel.' });
       }
 
-      // Uber Eats group links can be pasted with or without the protocol and
-      // may contain query parameters/hash fragments. Validate the actual URL
-      // hostname/path instead of relying on a brittle string regex.
-      const groupLink = interaction.fields
-        .getTextInputValue('group_link')
+      const groupLink = interaction.fields.getTextInputValue('group_link')
         .replace(/[\u200B-\u200D\uFEFF]/g, '')
         .trim()
         .replace(/^<|>$/g, '');
 
       let parsedGroupLink;
       try {
-        // Avoid regex escaping issues entirely. URL() handles the rest of
-        // the validation, including query parameters and fragments.
         const normalizedGroupLink =
-          groupLink.toLowerCase().startsWith('http://') ||
-          groupLink.toLowerCase().startsWith('https://')
+          groupLink.toLowerCase().startsWith('http://') || groupLink.toLowerCase().startsWith('https://')
             ? groupLink
             : `https://${groupLink}`;
         parsedGroupLink = new URL(normalizedGroupLink);
@@ -272,19 +289,13 @@ const uberEatsGroupLinkModalHandler = {
 
       const hostname = parsedGroupLink?.hostname?.toLowerCase() || '';
       const pathname = parsedGroupLink?.pathname?.toLowerCase() || '';
-
-      // Uber Eats currently uses multiple valid group-order share domains.
-      // Accept both the classic ubereats.com format and the newer
-      // eats.uber.com/group-orders/<id>/join format.
       const isUberEatsHost =
         hostname === 'ubereats.com' ||
         hostname.endsWith('.ubereats.com') ||
         hostname === 'eats.uber.com';
-
       const isGroupOrderPath =
         pathname.startsWith('/group-order/') ||
         pathname.startsWith('/group-orders/');
-
       const isEatsUberJoinPath =
         hostname === 'eats.uber.com' &&
         /^\/group-orders\/[^/]+\/join\/?$/.test(pathname);
@@ -305,7 +316,7 @@ const uberEatsGroupLinkModalHandler = {
         ...ticketData,
         uberEatsFlow: {
           ...(ticketData.uberEatsFlow || {}),
-          stage: 'awaiting_screenshot',
+          stage: 'awaiting_unlock',
           groupLink,
           groupLinkSubmittedAt: new Date().toISOString(),
         },
@@ -313,7 +324,7 @@ const uberEatsGroupLinkModalHandler = {
 
       const ticketNumber =
         ticketData.ticketNumber ||
-        interaction.channel.name.match(/(?:ticket-)?(\\d+)$/i)?.[1] ||
+        interaction.channel.name.match(/(?:ticket-)?(\d+)$/i)?.[1] ||
         ticketData.id;
 
       await logUberEatsGroupLink({
@@ -325,15 +336,13 @@ const uberEatsGroupLinkModalHandler = {
           ticketNumber,
           userId: interaction.user.id,
           executorId: interaction.user.id,
-          metadata: {
-            groupLink,
-            submittedAt: new Date().toISOString(),
-          },
+          metadata: { groupLink, submittedAt: new Date().toISOString() },
         },
       });
 
       await interaction.reply({
-        content: '🔗 **Group order link received.** Your cart is already attached to that link, so you do **not** need to build the order again.\\n\\n**Next step:** Open the group-order link you just submitted, review the cart, continue to checkout, and send a **screenshot of the final total before placing the order** in this ticket.\\n\\nOnce the screenshot is sent, **GleeMart staff will review it and continue the order.**',
+        embeds: [buildGroupLinkReceivedEmbed(interaction.guild, groupLink)],
+        components: buildUnlockButtons(),
       });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_group_link' });
@@ -341,52 +350,226 @@ const uberEatsGroupLinkModalHandler = {
   },
 };
 
-const uberEatsFinalTotalModalHandler = {
-  name: 'ubereats_final_total_modal',
-  async execute(interaction) {
+const uberEatsGroupUnlockHandler = {
+  name: 'ubereats_group_unlock',
+  async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-
-      const ticketData = await getTicketData(interaction.guildId, interaction.channelId);
-      if (!ticketData) {
-        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'This is not a ticket channel.' });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const context = await assertUberEatsCustomer(interaction, client, 'confirm that you unlocked the group order');
+      if (context.ticketData.uberEatsFlow?.stage !== 'awaiting_unlock') {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The group-order unlock step is not currently waiting for confirmation.' });
       }
-
-      const raw = interaction.fields.getTextInputValue('final_total').replace(/[$,\\s]/g, '');
-      const finalTotal = Number(raw);
-      if (!Number.isFinite(finalTotal) || finalTotal <= 0) {
-        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Enter a valid final total, such as 42.50.' });
-      }
-
-      const customerTotal = Math.round(finalTotal * 0.4 * 100) / 100;
 
       await saveTicketData(interaction.guildId, interaction.channelId, {
-        ...ticketData,
+        ...context.ticketData,
         uberEatsFlow: {
-          ...(ticketData.uberEatsFlow || {}),
-          stage: 'payment_pending',
-          finalTotal,
-          customerTotal,
-          calculatedAt: new Date().toISOString(),
+          ...(context.ticketData.uberEatsFlow || {}),
+          stage: 'awaiting_screenshot',
+          unlockedAt: new Date().toISOString(),
         },
       });
 
-      await interaction.reply({
-        embeds: [successEmbed(
-          'GleeMart Total',
-          [
-            `Uber Eats final total: **${finalTotal.toFixed(2)}**`,
-            `GleeMart price after **60% OFF**: **${customerTotal.toFixed(2)}**`,
-            '',
-            '**Payment methods:** Chime • Zelle • Crypto',
-            '',
-            'Please wait for GleeMart staff to confirm payment instructions before sending payment.',
-          ].join('\n')
-        )],
+      await interaction.channel.send({
+        embeds: [buildScreenshotPromptEmbed(interaction.guild)],
+        components: buildScreenshotButtons(),
       });
+      await interaction.editReply({ content: 'Group order unlock confirmed.' });
     } catch (error) {
-      await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_final_total' });
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_group_unlock' });
     }
+  },
+};
+
+const uberEatsGroupUnlockHelpHandler = {
+  name: 'ubereats_group_unlock_help',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await assertUberEatsCustomer(interaction, client, 'view help for this step');
+      await interaction.channel.send({ embeds: [buildUnlockHelpEmbed(interaction.guild)] });
+      await interaction.editReply({ content: 'Help posted in this ticket.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_group_unlock_help' });
+    }
+  },
+};
+
+const uberEatsReviewHelpHandler = {
+  name: 'ubereats_review_help',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await assertUberEatsCustomer(interaction, client, 'view help for this step');
+      await interaction.channel.send({ embeds: [buildReviewHelpEmbed(interaction.guild)] });
+      await interaction.editReply({ content: 'Help posted in this ticket.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_review_help' });
+    }
+  },
+};
+
+const uberEatsStaffVerifyHandler = {
+  name: 'ubereats_staff_verify',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const context = await assertTicketPermission(interaction, client, 'verify cart details', {}, 5000);
+      const flow = context.ticketData.uberEatsFlow || {};
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        uberEatsFlow: { ...flow, stage: 'verified', cartVerifiedAt: new Date().toISOString(), cartVerifiedBy: interaction.user.id },
+      });
+      await interaction.channel.send({
+        embeds: [buildUberEatsFlowEmbed(interaction.guild, 'Cart Verified', 'GleeMart staff verified the checkout details. The ticket can continue normally.')],
+      });
+      await interaction.editReply({ content: 'Cart details marked as verified.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_staff_verify' });
+    }
+  },
+};
+
+const uberEatsStaffDeclineHandler = {
+  name: 'ubereats_staff_decline',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const context = await assertTicketPermission(interaction, client, 'decline the cart', {}, 5000);
+      const flow = context.ticketData.uberEatsFlow || {};
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        uberEatsFlow: { ...flow, stage: 'declined', cartDeclinedAt: new Date().toISOString(), cartDeclinedBy: interaction.user.id },
+      });
+      await interaction.channel.send({
+        embeds: [buildUberEatsFlowEmbed(interaction.guild, 'Cart Declined', 'GleeMart staff declined the submitted checkout details. Staff will explain what needs to be corrected in this ticket.')],
+      });
+      await interaction.editReply({ content: 'Cart marked as declined.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_staff_decline' });
+    }
+  },
+};
+
+const uberEatsStaffRequestScreenshotHandler = {
+  name: 'ubereats_staff_request_screenshot',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const context = await assertTicketPermission(interaction, client, 'request a new screenshot', {}, 5000);
+      const flow = context.ticketData.uberEatsFlow || {};
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        uberEatsFlow: { ...flow, stage: 'awaiting_screenshot', screenshotRequestedAt: new Date().toISOString(), screenshotRequestedBy: interaction.user.id },
+      });
+      await interaction.channel.send({
+        embeds: [buildRetryScreenshotEmbed(interaction.guild)],
+        components: buildScreenshotButtons(),
+      });
+      await interaction.editReply({ content: 'A new checkout screenshot has been requested.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_staff_request_screenshot' });
+    }
+  },
+};
+
+const uberEatsEditOrderDetailsHandler = {
+  name: 'ubereats_edit_order_details',
+  async execute(interaction) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      const modal = new ModalBuilder().setCustomId('ubereats_edit_order_details_modal').setTitle('Edit Order Details');
+      const details = new TextInputBuilder()
+        .setCustomId('order_details')
+        .setLabel('Restaurant / order details')
+        .setStyle(TextInputStyle.Paragraph)
+        .setPlaceholder('Restaurant, pickup/delivery, address, apartment/unit, phone, or corrections...')
+        .setRequired(true)
+        .setMaxLength(1500);
+      modal.addComponents(new ActionRowBuilder().addComponents(details));
+      await interaction.showModal(modal);
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_edit_order_details' });
+    }
+  },
+};
+
+const uberEatsEditOrderDetailsModalHandler = {
+  name: 'ubereats_edit_order_details_modal',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      const deferSuccess = await InteractionHelper.safeDefer(interaction, { flags: MessageFlags.Ephemeral });
+      if (!deferSuccess) return;
+      const context = await assertUberEatsCustomer(interaction, client, 'edit the order details');
+      const details = interaction.fields.getTextInputValue('order_details').trim();
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        uberEatsFlow: {
+          ...(context.ticketData.uberEatsFlow || {}),
+          orderDetails: details,
+          orderDetailsUpdatedAt: new Date().toISOString(),
+        },
+      });
+      await interaction.channel.send({
+        embeds: [buildUberEatsFlowEmbed(interaction.guild, 'Order Details Updated', 'Your updated order details were saved to this ticket. Staff can use the corrected details when reviewing the checkout.')],
+      });
+      await interaction.editReply({ content: 'Your order details were updated.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_edit_order_details' });
+    }
+  },
+};
+
+const uberEatsFinalTotalHandler = {
+  name: 'ubereats_final_total',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const context = await assertUberEatsCustomer(interaction, client, 'continue the automatic checkout flow');
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        uberEatsFlow: {
+          ...(context.ticketData.uberEatsFlow || {}),
+          stage: 'awaiting_screenshot',
+        },
+      });
+      await interaction.channel.send({
+        embeds: [buildScreenshotPromptEmbed(interaction.guild)],
+        components: buildScreenshotButtons(),
+      });
+      await interaction.editReply({ content: 'The checkout total is now handled automatically from your screenshot.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_final_total' });
+    }
+  },
+};
+
+const uberEatsGroupLinkHandler = {
+  name: 'ubereats_group_link',
+  async execute(interaction) {
+    if (!(await ensureGuildContext(interaction))) return;
+
+    const modal = new ModalBuilder()
+      .setCustomId('ubereats_group_link_modal')
+      .setTitle('Uber Eats Group Link');
+
+    const linkInput = new TextInputBuilder()
+      .setCustomId('group_link')
+      .setLabel('Paste the Uber Eats group link')
+      .setStyle(TextInputStyle.Short)
+      .setPlaceholder('https://eats.uber.com/group-orders/.../join')
+      .setRequired(true)
+      .setMaxLength(1000);
+
+    modal.addComponents(new ActionRowBuilder().addComponents(linkInput));
+    await interaction.showModal(modal);
   },
 };
 
@@ -777,5 +960,12 @@ export {
   uberEatsGroupLinkHandler,
   uberEatsFinalTotalHandler,
   uberEatsGroupLinkModalHandler,
-  uberEatsFinalTotalModalHandler,
+  uberEatsGroupUnlockHandler,
+  uberEatsGroupUnlockHelpHandler,
+  uberEatsReviewHelpHandler,
+  uberEatsStaffVerifyHandler,
+  uberEatsStaffDeclineHandler,
+  uberEatsStaffRequestScreenshotHandler,
+  uberEatsEditOrderDetailsHandler,
+  uberEatsEditOrderDetailsModalHandler,
 };
