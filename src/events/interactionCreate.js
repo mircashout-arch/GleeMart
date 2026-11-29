@@ -336,10 +336,22 @@ export default {
 
           const [customId, ...args] = interaction.customId.split(':');
 
-          // Ticket handlers acknowledge their own interactions. Do not pre-ack here:
-          // some ticket buttons open modals, while others defer inside the handler.
-          // Pre-acknowledging would cause those handlers' showModal/safeDefer calls
-          // to fail with "interaction already acknowledged".
+          // create_ticket is the one ticket button that must survive potentially
+          // slow config/database work. Acknowledge it here immediately, before
+          // dispatching the handler. Other ticket buttons must NOT be pre-acked
+          // because some of them open modals.
+          if (customId === 'create_ticket' && !interaction.replied && !interaction.deferred) {
+            try {
+              await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+            } catch (error) {
+              logger.error('Failed to acknowledge create_ticket interaction:', {
+                error: error.message,
+                interactionId: interaction.id,
+                guildId: interaction.guildId,
+              });
+              return;
+            }
+          }
 
           const button = client.buttons.get(customId);
 
