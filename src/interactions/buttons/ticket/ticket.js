@@ -14,6 +14,15 @@ import createTicketHandler, {
   uberEatsAnonymousToggleHandler,
   uberEatsGroupLinkHandler,
   uberEatsFinalTotalHandler,
+  uberEatsGroupLinkModalHandler,
+  uberEatsGroupUnlockHandler,
+  uberEatsGroupUnlockHelpHandler,
+  uberEatsReviewHelpHandler,
+  uberEatsStaffVerifyHandler,
+  uberEatsStaffDeclineHandler,
+  uberEatsStaffRequestScreenshotHandler,
+  uberEatsEditOrderDetailsHandler,
+  uberEatsEditOrderDetailsModalHandler,
 } from '../../../handlers/ticketButtons.js';
 
 export default [
@@ -33,4 +42,13 @@ export default [
   uberEatsAnonymousToggleHandler,
   uberEatsGroupLinkHandler,
   uberEatsFinalTotalHandler,
+  uberEatsGroupLinkModalHandler,
+  uberEatsGroupUnlockHandler,
+  uberEatsGroupUnlockHelpHandler,
+  uberEatsReviewHelpHandler,
+  uberEatsStaffVerifyHandler,
+  uberEatsStaffDeclineHandler,
+  uberEatsStaffRequestScreenshotHandler,
+  uberEatsEditOrderDetailsHandler,
+  uberEatsEditOrderDetailsModalHandler,
 ];
