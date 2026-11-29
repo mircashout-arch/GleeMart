@@ -109,6 +109,11 @@ const createTicketHandler = {
     try {
       if (!(await ensureGuildContext(interaction))) return;
 
+      // A Discord button interaction must be acknowledged within ~3 seconds.
+      // Defer immediately before any database/config work.
+      const deferSuccess = await InteractionHelper.safeDefer(interaction, { flags: MessageFlags.Ephemeral });
+      if (!deferSuccess) return;
+
       const rateLimitKey = `${interaction.user.id}:create_ticket`;
       const allowed = await checkRateLimit(rateLimitKey, 3, 60000);
       if (!allowed) {
@@ -120,14 +125,20 @@ const createTicketHandler = {
       }
 
       const config = await getGuildConfig(client, interaction.guildId);
+      const openerRoleId = config.ticketOpenerRoleId;
+      if (openerRoleId && !interaction.member?.roles?.cache?.has(openerRoleId)) {
+        return await interaction.editReply({
+          content: `You need the <@&${openerRoleId}> role to open a ticket.`,
+        });
+      }
+
       const maxTicketsPerUser = config.maxTicketsPerUser || 3;
       const { getUserTicketCount } = await import('../services/ticket.js');
       const currentTicketCount = await getUserTicketCount(interaction.guildId, interaction.user.id);
 
       if (currentTicketCount >= maxTicketsPerUser) {
-        return await replyUserError(interaction, {
-          type: ErrorTypes.UNKNOWN,
-          message: `You have reached the maximum number of open tickets (${maxTicketsPerUser}).\n\nPlease close your existing tickets before creating a new one.\n\n**Current Tickets:** ${currentTicketCount}/${maxTicketsPerUser}`,
+        return await interaction.editReply({
+          content: `You have reached the maximum number of open tickets (${maxTicketsPerUser}).\n\nPlease close your existing tickets before creating a new one.\n\n**Current Tickets:** ${currentTicketCount}/${maxTicketsPerUser}`,
         });
       }
 
@@ -139,9 +150,8 @@ const createTicketHandler = {
         'Uber Eats delivery order',
       );
 
-      await interaction.reply({
+      await interaction.editReply({
         content: '✅ Your GleeMart Uber Eats delivery ticket has been opened.',
-        flags: MessageFlags.Ephemeral,
       });
     } catch (error) {
       logger.error('Error creating ticket:', error);
@@ -191,8 +201,9 @@ const closeTicketHandler = {
     try {
       if (!(await ensureGuildContext(interaction))) return;
 
-      await assertTicketPermission(interaction, client, 'close this ticket', { allowTicketCreator: true }, 2000);
-
+      // Do not perform a database permission lookup before showModal().
+      // Discord requires the button interaction to be acknowledged within ~3 seconds,
+      // and the permission check is performed again on modal submission.
       const modal = new ModalBuilder()
         .setCustomId('ticket_close_modal')
         .setTitle('Close Ticket');
