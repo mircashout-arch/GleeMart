@@ -1103,7 +1103,7 @@ const lyftConfirmRideHandler = {
       const flow = context.ticketData.lyftFlow || {};
 
       if (!flow.pickupAddress || !flow.dropoffAddress || !flow.rideType) {
-        await interaction.reply({
+        await interaction.followUp({
           content: 'Please enter both addresses and select a ride type before confirming.',
           flags: MessageFlags.Ephemeral,
         });
