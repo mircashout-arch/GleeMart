@@ -247,11 +247,35 @@ const uberEatsGroupLinkModalHandler = {
         return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'This is not a ticket channel.' });
       }
 
-      const groupLink = interaction.fields.getTextInputValue('group_link').trim();
-      if (!/^https?:\/\/(www\.)?ubereats\.com\//i.test(groupLink)) {
+      // Uber Eats group links can be pasted with or without the protocol and
+      // may contain query parameters/hash fragments. Validate the actual URL
+      // hostname/path instead of relying on a brittle string regex.
+      const groupLink = interaction.fields
+        .getTextInputValue('group_link')
+        .replace(/[\\u200B-\\u200D\\uFEFF]/g, '')
+        .trim()
+        .replace(/^<|>$/g, '');
+
+      let parsedGroupLink;
+      try {
+        const normalizedGroupLink = /^https?:\\/\\//i.test(groupLink)
+          ? groupLink
+          : `https://${groupLink}`;
+        parsedGroupLink = new URL(normalizedGroupLink);
+      } catch {
+        parsedGroupLink = null;
+      }
+
+      const hostname = parsedGroupLink?.hostname?.toLowerCase() || '';
+      const isUberEatsHost =
+        hostname === 'ubereats.com' || hostname.endsWith('.ubereats.com');
+      const isGroupOrderPath =
+        parsedGroupLink?.pathname?.toLowerCase().startsWith('/group-order/') === true;
+
+      if (!parsedGroupLink || parsedGroupLink.protocol !== 'https:' || !isUberEatsHost || !isGroupOrderPath) {
         return await replyUserError(interaction, {
           type: ErrorTypes.VALIDATION,
-          message: 'Please send a valid Uber Eats group-order link.',
+          message: 'Please send a valid Uber Eats group-order link (for example, https://www.ubereats.com/group-order/...).',
         });
       }
 
