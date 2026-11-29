@@ -32,6 +32,7 @@ function resolveGuildEmoji(guild, emojiId, fallback) {
 
 function buildUberEatsDeliveryGuideMessage(guild) {
   const uberEatsLogo = resolveGuildEmoji(guild, UBER_EATS_LOGO_EMOJI_ID, '🛵');
+  const cartEmoji = resolveGuildEmoji(guild, UBER_EATS_CART_EMOJI_ID, '🛒');
 
   const embed = new EmbedBuilder()
     .setAuthor({
@@ -41,25 +42,22 @@ function buildUberEatsDeliveryGuideMessage(guild) {
     .setTitle('Delivery Checkout — Guided Order')
     .setDescription(
       [
-        `${uberEatsLogo} **60% OFF Uber Eats**`,
+        `${uberEatsLogo} **60% OFF Uber Eats — Delivery Only**`,
         '',
         '**Minimum order: $30**',
-        '**Delivery only** — no pickup.',
         '',
         '**Step 1 — Send your Uber Eats group link**',
-        'Use the button below to send the group link for your Uber Eats order.',
+        'Send the group-order link that contains the cart you want to check out.',
         '',
-        '**Step 2 — Place your order**',
-        'Follow the Uber Eats group link and build your order.',
+        '**Step 2 — Screenshot the total**',
+        `${cartEmoji} The group link already contains your cart. You do **not** need to build another order.`,
+        'Open the group-order link, review the cart, continue to checkout, and send a **screenshot of the final total before placing the order**.',
         '',
-        '**Step 3 — Send your final-total screenshot**',
-        'At checkout, send a screenshot showing the final Uber Eats total.',
+        '**Step 3 — GleeMart handles the next part**',
+        'Once the screenshot is in the ticket, GleeMart staff will review the total and continue the checkout process with you.',
         '',
-        '**Step 4 — GleeMart calculates your price**',
-        'GleeMart takes **60% OFF** the final total, so you pay the remaining **40%**.',
-        '',
-        'After the screenshot is received, enter the final total shown at checkout so GleeMart can calculate your amount.',
-      ].join('\n')
+        '**60% OFF before rounding** • **Delivery only** • **Minimum $30**',
+      ].join('\\n')
     )
     .setColor('#00D084')
     .setFooter({ text: 'GleeMart • Uber Eats Delivery' });
