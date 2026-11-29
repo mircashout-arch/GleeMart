@@ -772,8 +772,8 @@ const lyftAgreeHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-      const context = await assertLyftCustomer(interaction, client, 'start the ride');
       await interaction.deferUpdate();
+      const context = await assertLyftCustomer(interaction, client, 'start the ride');
 
       await saveTicketData(interaction.guildId, interaction.channelId, {
         ...context.ticketData,
@@ -804,8 +804,8 @@ const lyftCloseHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-      await assertLyftCustomer(interaction, client, 'close this ticket');
       await interaction.deferUpdate();
+      await assertLyftCustomer(interaction, client, 'close this ticket');
 
       const { deleteTicket } = await import('../services/ticket.js');
       await deleteTicket(interaction.channel, interaction.member);
@@ -844,8 +844,8 @@ const lyftEnterPickupHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-      await assertLyftCustomer(interaction, client, 'enter pickup details');
-
+      // Show the modal before any database-backed permission lookup. Discord requires
+      // the modal response within the interaction acknowledgement window.
       const modal = new ModalBuilder()
         .setCustomId('lyft_pickup_modal')
         .setTitle('Lyft · Pickup Details');
@@ -919,8 +919,8 @@ const lyftEnterDropoffHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-      await assertLyftCustomer(interaction, client, 'enter drop-off details');
-
+      // Show the modal before any database-backed permission lookup. The modal
+      // submission performs the authoritative permission check.
       const modal = new ModalBuilder()
         .setCustomId('lyft_dropoff_modal')
         .setTitle('Lyft · Drop-off Details');
@@ -1006,9 +1006,6 @@ const lyftEditRideDetailsHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-      const context = await assertLyftCustomer(interaction, client, 'edit ride details');
-      const flow = context.ticketData.lyftFlow || {};
-
       const modal = new ModalBuilder()
         .setCustomId('lyft_edit_ride_modal')
         .setTitle('Lyft · Edit Ride Details');
@@ -1017,7 +1014,7 @@ const lyftEditRideDetailsHandler = {
         .setCustomId('pickup_address')
         .setLabel('Pickup address')
         .setStyle(TextInputStyle.Paragraph)
-        .setValue(String(flow.pickupAddress || '').slice(0, 1000))
+        .setValue('')
         .setRequired(true)
         .setMaxLength(1000);
 
@@ -1025,7 +1022,7 @@ const lyftEditRideDetailsHandler = {
         .setCustomId('dropoff_address')
         .setLabel('Drop-off address')
         .setStyle(TextInputStyle.Paragraph)
-        .setValue(String(flow.dropoffAddress || '').slice(0, 1000))
+        .setValue('')
         .setRequired(true)
         .setMaxLength(1000);
 
@@ -1102,6 +1099,7 @@ const lyftConfirmRideHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferUpdate();
       const context = await assertLyftCustomer(interaction, client, 'confirm the ride');
       const flow = context.ticketData.lyftFlow || {};
 
@@ -1112,8 +1110,6 @@ const lyftConfirmRideHandler = {
         });
         return;
       }
-
-      await interaction.deferUpdate();
 
       const confirmedAt = new Date().toISOString();
       const updatedFlow = {
@@ -1166,8 +1162,8 @@ const lyftBackStartHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-      const context = await assertLyftCustomer(interaction, client, 'go back to the start');
       await interaction.deferUpdate();
+      const context = await assertLyftCustomer(interaction, client, 'go back to the start');
 
       const resetFlow = {
         stage: 'start',
@@ -1204,8 +1200,8 @@ const lyftBackPickupHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-      const context = await assertLyftCustomer(interaction, client, 'go back to ride details');
       await interaction.deferUpdate();
+      const context = await assertLyftCustomer(interaction, client, 'go back to ride details');
 
       const flow = context.ticketData.lyftFlow || {};
       if (flow.stage === 'dropoff') {
