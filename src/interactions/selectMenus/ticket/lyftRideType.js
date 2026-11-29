@@ -1,4 +1,4 @@
-import { getTicketData, saveTicketData } from '../../../utils/database.js';
+import { saveTicketData } from '../../../utils/database.js';
 import { buildLyftRideDetailsStep, buildLyftRideTypeSelect, buildLyftConfirmButtons } from '../../../utils/lyftFlow.js';
 import { getTicketPermissionContext } from '../../../utils/ticket/ticketPermissions.js';
 import { createError, ErrorTypes, handleInteractionError } from '../../../utils/errorHandler.js';
