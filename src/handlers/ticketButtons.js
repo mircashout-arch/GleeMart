@@ -517,6 +517,29 @@ const uberEatsEditOrderDetailsModalHandler = {
   },
 };
 
+const uberEatsFinalTotalHandler = {
+  name: 'ubereats_final_total',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      const context = await assertUberEatsCustomer(interaction, client, 'continue the automatic checkout flow');
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        uberEatsFlow: {
+          ...(context.ticketData.uberEatsFlow || {}),
+          stage: 'awaiting_screenshot',
+        },
+      });
+      await interaction.reply({
+        embeds: [buildScreenshotPromptEmbed(interaction.guild)],
+        components: buildScreenshotButtons(),
+      });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_final_total' });
+    }
+  },
+};
+
 const uberEatsGroupLinkHandler = {
   name: 'ubereats_group_link',
   async execute(interaction) {
@@ -924,6 +947,7 @@ export {
   uberEatsEligibleChainsHandler,
   uberEatsAnonymousToggleHandler,
   uberEatsGroupLinkHandler,
+  uberEatsFinalTotalHandler,
   uberEatsGroupLinkModalHandler,
   uberEatsGroupUnlockHandler,
   uberEatsGroupUnlockHelpHandler,
