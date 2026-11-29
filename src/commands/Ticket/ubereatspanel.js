@@ -12,22 +12,30 @@ import { getGuildConfig, setGuildConfig } from '../../services/config/guildConfi
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
 
-const PANEL_MESSAGE = \`🍽️ **HALF OFF Uber Eats — Pickup & Delivery**
+const TICKET_OPENER_ROLE_ID = '1576393151680225290';
 
-Your favorite meals for less. Open a ticket and we’ll guide you through your order from start to finish.
+const PANEL_MESSAGE = `:svc_ubereats: HALF OFF Uber Eats — Pickup & Delivery
+Your favorites, for less. Open a ticket and we’ll guide you through your order.
 
-🍽️ **Big chains & local restaurants**
-🛍️ **Pickup subtotal:** $15–$30
-🛵 **Delivery subtotal:** $15–$30
+🍽️ Big chains & local restaurants
+🛍️ Pickup subtotal: $15–$30
+🛵 Delivery subtotal: $15–$30
 
-**Start Here**
-1. Open a ticket and follow the Uber Eats ordering guide.
-2. Confirm your restaurant, items, and pickup or delivery details.
-3. Follow the provided ordering instructions and submit your order.
-4. Pay your confirmed discounted total, then watch for order updates.
+Start Here
+1. Open a ticket and follow the Uber Eats guide.
+2. Confirm your restaurant and address.
+3. Follow the group-order instructions and add your items.
+4. Pay your confirmed total, then watch for order updates.
 
-💰 **Accepted Payments**
-CashApp • Zelle • Venmo • Chime • 💳 Card & more\`;
+:cur_money_bag: Accepted Payments
+:pay_cashapp: CashApp • :pay_zelle: Zelle • :pay_venmo: Venmo • :pay_chime: Chime • 💳 Card & more`;
+
+function resolveCustomEmojis(guild, message) {
+    return message.replace(/:([a-zA-Z0-9_]+):/g, (match, name) => {
+        const emoji = guild.emojis.cache.find((item) => item.name === name);
+        return emoji ? emoji.toString() : match;
+    });
+}
 
 export default {
     data: new SlashCommandBuilder()
@@ -67,9 +75,11 @@ export default {
             });
         }
 
+        const panelMessage = resolveCustomEmojis(interaction.guild, PANEL_MESSAGE);
+
         const embed = new EmbedBuilder()
-            .setTitle('GleeMart — Powered by Uber Eats')
-            .setDescription(PANEL_MESSAGE)
+            .setTitle('GleeMart - Powered by Uber Eats')
+            .setDescription(panelMessage)
             .setColor(getColor('info'));
 
         const buttonRow = new ActionRowBuilder().addComponents(
@@ -86,13 +96,15 @@ export default {
         });
 
         guildConfig.ticketPanelMessageId = sentPanel.id;
-        guildConfig.ticketPanelMessage = PANEL_MESSAGE;
+        guildConfig.ticketPanelMessage = panelMessage;
+        guildConfig.ticketOpenerRoleId = TICKET_OPENER_ROLE_ID;
+
         if (client.db) {
             await setGuildConfig(client, interaction.guildId, guildConfig);
         }
 
         return InteractionHelper.safeEditReply(interaction, {
-            content: \`✅ Uber Eats panel posted in \${panelChannel}.\`,
+            content: `✅ Uber Eats panel posted in ${panelChannel}.`,
         });
     },
 };
