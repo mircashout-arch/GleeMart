@@ -73,10 +73,12 @@ export function buildScreenshotPromptEmbed(guild) {
   ].join('\n'));
 }
 
-export function buildStaffReviewEmbed(guild) {
-  return buildUberEatsFlowEmbed(guild, 'Staff · Review Customer Checkout Total', [
+export function buildStaffReviewEmbed(guild, screenshotUrl = null) {
+  const embed = buildUberEatsFlowEmbed(guild, 'Staff · Review Customer Checkout Total', [
     'Check that this shows the final **Total**, fees and taxes. If correct, leave it here and continue normally. If it only shows items/Subtotal, press **Request New Screenshot**.',
   ].join('\n'));
+  if (screenshotUrl) embed.setImage(screenshotUrl);
+  return embed;
 }
 
 export function buildPaymentResultEmbed(guild, finalTotal, customerTotal) {
