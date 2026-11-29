@@ -98,6 +98,7 @@ export default {
         guildConfig.ticketPanelMessageId = sentPanel.id;
         guildConfig.ticketPanelMessage = panelMessage;
         guildConfig.ticketOpenerRoleId = TICKET_OPENER_ROLE_ID;
+        guildConfig.uberEatsDeliveryGuideEnabled = true;
 
         if (client.db) {
             await setGuildConfig(client, interaction.guildId, guildConfig);

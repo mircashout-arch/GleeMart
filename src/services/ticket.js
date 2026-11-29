@@ -21,6 +21,27 @@ const TICKET_DELETE_DELAY_MS = 3000;
 const TICKET_DELETE_DELAY_SECONDS = Math.floor(TICKET_DELETE_DELAY_MS / 1000);
 const TICKET_SERVICE = 'ticketService';
 
+const UBER_EATS_LOGO_EMOJI_ID = '1520126641618288851';
+const UBER_EATS_CART_EMOJI_ID = '1563547740271681586';
+
+function resolveGuildEmoji(guild, emojiId, fallback) {
+  const emoji = guild?.emojis?.cache?.get(emojiId);
+  return emoji ? emoji.toString() : fallback;
+}
+
+function buildUberEatsDeliveryGuideMessage(guild) {
+  const uberEatsLogo = resolveGuildEmoji(guild, UBER_EATS_LOGO_EMOJI_ID, '🍽️');
+  const cartEmoji = resolveGuildEmoji(guild, UBER_EATS_CART_EMOJI_ID, '🛒');
+
+  return [
+    `${uberEatsLogo} **Delivery — Order Terms**`,
+    '',
+    `**60% off before rounding.** ${cartEmoji} **Choose delivery → add your items → pay your confirmed price.** ${cartEmoji} **Keep the cart unlocked and Discord notifications on.** **Yes, I Agree** starts your order; **No, Close Ticket** deletes this ticket. ⚡ **Don't feel like waiting?** Head to **Text⁠auto-uber-eats** to self-serve — just deposit and place your order whenever.`,
+    '',
+    '**Public checkout privacy** · Anonymous is **ON** by default. Leave it on to hide your identity from checkout posts, or turn it **OFF** to show who ordered. Staff still sees your private ticket details.',
+  ].join('\n');
+}
+
 function ticketUserError(message, userMessage, type = ErrorTypes.VALIDATION, context = {}) {
   throw createError(message, type, userMessage, { service: TICKET_SERVICE, ...context });
 }
@@ -208,6 +229,12 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
       embeds: [embed],
       components: [row] 
     });
+
+    if (config.uberEatsDeliveryGuideEnabled === true) {
+      await channel.send({
+        content: buildUberEatsDeliveryGuideMessage(guild),
+      });
+    }
 
     await ticketMessage.pin().catch(() => {});
     
