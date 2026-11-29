@@ -111,25 +111,48 @@ export function buildGroupLinkReceivedEmbed(guild) {
 }
 
 export function extractFinalTotalFromOcr(text) {
-  const lines = String(text || '').replace(/\r/g, '').split('\n').map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  const candidates = [];
-  const amountPattern = /(?:USD\s*)?\$?\s*(\d{1,4}(?:,\d{3})*(?:\.\d{2})?)/gi;
+  const lines = String(text || '')
+    .replace(/\r/g, '')
+    .split('\n')
+    .map(line => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+
+  const amountPattern = /(?:USD\s*)?\$?\s*(\d{1,4}(?:,\d{3})*(?:\.\d{2})?)/i;
   const totalPattern = /\b(?:tota[l1i]|grand\s+tota[l1i])\b/i;
+  const candidates = [];
 
   for (let i = 0; i < lines.length; i += 1) {
-    const combined = [lines[i], lines[i + 1] || ''].join(' ');
-    if (!totalPattern.test(combined)) continue;
-    if (/sub\s*tota[l1i]|total\s+(?:before|after)\s+(?:tax|discount|fees?)/i.test(combined)) continue;
-    const matches = [...combined.matchAll(amountPattern)];
-    for (const match of matches) {
-      const amount = Number(match[1].replace(/,/g, ''));
-      if (Number.isFinite(amount) && amount > 0 && amount < 10000) candidates.push({ amount, line: combined });
+    const current = lines[i];
+    const next = lines[i + 1] || '';
+
+    if (!totalPattern.test(current)) continue;
+    if (/sub\s*tota[l1i]|total\s+(?:before|after)\s+(?:tax|discount|fees?)/i.test(current)) continue;
+
+    const sameLine = current.match(amountPattern);
+    if (sameLine) {
+      const amount = Number(sameLine[1].replace(/,/g, ''));
+      if (Number.isFinite(amount) && amount > 0 && amount < 10000) {
+        candidates.push({ amount, line: current });
+        continue;
+      }
+    }
+
+    const nextIsAmountOnly = /^\s*(?:USD\s*)?\$?\s*\d{1,4}(?:,\d{3})*(?:\.\d{2})?\s*$/.test(next);
+    if (nextIsAmountOnly) {
+      const amount = Number(next.replace(/[^0-9.]/g, ''));
+      if (Number.isFinite(amount) && amount > 0 && amount < 10000) {
+        candidates.push({ amount, line: current + ' ' + next });
+      }
     }
   }
 
   if (candidates.length === 0) return null;
+
   const candidate = candidates[candidates.length - 1];
-  return { amount: Math.round(candidate.amount * 100) / 100, sourceLine: candidate.line };
+  return {
+    amount: Math.round(candidate.amount * 100) / 100,
+    sourceLine: candidate.line,
+  };
 }
 
 export async function ocrImageUrl(imageUrl) {
