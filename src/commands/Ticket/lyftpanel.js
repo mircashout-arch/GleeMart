@@ -1,5 +1,6 @@
 import {
   ActionRowBuilder,
+  ChannelType,
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
@@ -35,7 +36,7 @@ export default {
       option
         .setName('panel_channel')
         .setDescription('Channel where the Lyft panel should be posted.')
-        .addChannelTypes(0)
+        .addChannelTypes(ChannelType.GuildText)
         .setRequired(false)
     ),
   category: 'ticket',
