@@ -141,7 +141,7 @@ const createTicketHandler = {
 
       const maxTicketsPerUser = config.maxTicketsPerUser || 3;
       const { getUserTicketCount } = await import('../services/ticket.js');
-      const currentTicketCount = await getUserTicketCount(interaction.guildId, interaction.user.id);
+      const currentTicketCount = await getUserTicketCount(interaction.guildId, interaction.user.id, interaction.guild);
 
       if (currentTicketCount >= maxTicketsPerUser) {
         return await interaction.editReply({
