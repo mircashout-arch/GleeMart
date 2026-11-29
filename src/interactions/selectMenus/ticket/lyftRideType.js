@@ -16,6 +16,7 @@ export default {
         return;
       }
 
+      await interaction.deferUpdate();
       const context = await getTicketPermissionContext({ client, interaction });
       if (
         !context.ticketData ||
@@ -37,8 +38,6 @@ export default {
         });
         return;
       }
-
-      await interaction.deferUpdate();
 
       const flow = context.ticketData.lyftFlow || {};
       const updatedFlow = {
