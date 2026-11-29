@@ -336,36 +336,10 @@ export default {
 
           const [customId, ...args] = interaction.customId.split(':');
 
-          // Acknowledge ticket action buttons immediately. Some ticket handlers perform
-          // database permission/config work before their own defer, which can exceed Discord's
-          // ~3 second acknowledgement window. These actions do not open a modal, so it is safe
-          // to acknowledge them here before dispatching the handler.
-          const immediateAckButtonIds = new Set([
-            'create_ticket',
-            'ticket_claim',
-            'ticket_priority',
-            'ticket_pin',
-            'ticket_unclaim',
-            'ticket_reopen',
-            'ticket_delete',
-            'ubereats_agree',
-            'ubereats_close',
-            'ubereats_question',
-            'ubereats_big_chain',
-            'ubereats_eligible_chains',
-            'ubereats_anonymous_toggle',
-          ]);
-
-          if (immediateAckButtonIds.has(customId) && !interaction.replied && !interaction.deferred) {
-            // Use a real ephemeral reply instead of a deferred "thinking" response.
-            // This guarantees the user immediately sees progress while ticket handlers
-            // continue with database/Discord API work.
-            const acknowledged = await InteractionHelper.safeReply(interaction, {
-              content: '⏳ **Creating your GleeMart Uber Eats ticket...**',
-              flags: MessageFlags.Ephemeral,
-            });
-            if (!acknowledged) return;
-          }
+          // Ticket handlers acknowledge their own interactions. Do not pre-ack here:
+          // some ticket buttons open modals, while others defer inside the handler.
+          // Pre-acknowledging would cause those handlers' showModal/safeDefer calls
+          // to fail with "interaction already acknowledged".
 
           const button = client.buttons.get(customId);
 
