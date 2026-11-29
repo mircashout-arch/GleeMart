@@ -32,7 +32,8 @@ CashApp • Zelle • Venmo • Chime • 💳 Card & more\`;
 export default {
     data: new SlashCommandBuilder()
         .setName('ubereatspanel')
-        .setDescription('Post the GleeMart Uber Eats ticket panel.'),
+        .setDescription('Post the GleeMart Uber Eats ticket panel.')
+        .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
     category: 'ticket',
 
     async execute(interaction, config, client) {
