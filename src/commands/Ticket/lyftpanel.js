@@ -87,7 +87,7 @@ export default {
     const buttonRow = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
         .setCustomId('create_lyft_ticket')
-        .setLabel('Create Ride Ticket')
+        .setLabel('Create Ticket')
         .setStyle(ButtonStyle.Success)
         .setEmoji('🎫'),
     );
