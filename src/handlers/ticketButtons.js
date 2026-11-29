@@ -242,6 +242,72 @@ const closeTicketModalHandler = {
   }
 };
 
+const uberEatsAgreeHandler = {
+  name: 'ubereats_agree',
+  async execute(interaction) {
+    if (!(await ensureGuildContext(interaction))) return;
+    await interaction.reply({
+      content: '✅ **You’re all set.** Keep your cart unlocked and Discord notifications on. Follow the ordering instructions above and pay your confirmed 60% off delivery total.',
+      flags: MessageFlags.Ephemeral,
+    });
+  },
+};
+
+const uberEatsCloseHandler = {
+  name: 'ubereats_close',
+  async execute(interaction, client) {
+    if (!(await ensureGuildContext(interaction))) return;
+
+    await assertTicketPermission(interaction, client, 'close this ticket', { allowTicketCreator: true }, 2000);
+    const { deleteTicket } = await import('../services/ticket.js');
+    await deleteTicket(interaction.channel, interaction.member);
+  },
+};
+
+const uberEatsQuestionHandler = {
+  name: 'ubereats_question',
+  async execute(interaction) {
+    if (!(await ensureGuildContext(interaction))) return;
+    await interaction.reply({
+      content: '❓ **Have a question?** Send your question in this ticket and a GleeMart team member will help you.',
+      flags: MessageFlags.Ephemeral,
+    });
+  },
+};
+
+const uberEatsBigChainHandler = {
+  name: 'ubereats_big_chain',
+  async execute(interaction) {
+    if (!(await ensureGuildContext(interaction))) return;
+    await interaction.reply({
+      content: '🍔 **Big Chain:** Use this option when you want to confirm whether your restaurant qualifies as a major chain. A GleeMart team member can confirm it for you.',
+      flags: MessageFlags.Ephemeral,
+    });
+  },
+};
+
+const uberEatsEligibleChainsHandler = {
+  name: 'ubereats_eligible_chains',
+  async execute(interaction) {
+    if (!(await ensureGuildContext(interaction))) return;
+    await interaction.reply({
+      content: '📋 **Eligible Chains:** Send the restaurant you want to order from in this ticket and the GleeMart team will confirm eligibility.',
+      flags: MessageFlags.Ephemeral,
+    });
+  },
+};
+
+const uberEatsAnonymousToggleHandler = {
+  name: 'ubereats_anonymous_toggle',
+  async execute(interaction) {
+    if (!(await ensureGuildContext(interaction))) return;
+    await interaction.reply({
+      content: '🛡️ **Anonymous Checkout is ON.** Leave it on to hide your identity from checkout posts. Staff can still see your private ticket details.',
+      flags: MessageFlags.Ephemeral,
+    });
+  },
+};
+
 const claimTicketHandler = {
   name: 'ticket_claim',
   async execute(interaction, client) {
@@ -481,5 +547,11 @@ export {
   pinTicketHandler,
   unclaimTicketHandler,
   reopenTicketHandler,
-  deleteTicketHandler 
+  deleteTicketHandler,
+  uberEatsAgreeHandler,
+  uberEatsCloseHandler,
+  uberEatsQuestionHandler,
+  uberEatsBigChainHandler,
+  uberEatsEligibleChainsHandler,
+  uberEatsAnonymousToggleHandler,
 };

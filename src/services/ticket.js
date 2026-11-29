@@ -4,6 +4,7 @@ import {
   ChannelType,
   ActionRowBuilder,
   ButtonBuilder,
+  EmbedBuilder,
   ButtonStyle,
   PermissionFlagsBits,
   AttachmentBuilder,
@@ -33,13 +34,70 @@ function buildUberEatsDeliveryGuideMessage(guild) {
   const uberEatsLogo = resolveGuildEmoji(guild, UBER_EATS_LOGO_EMOJI_ID, '🍽️');
   const cartEmoji = resolveGuildEmoji(guild, UBER_EATS_CART_EMOJI_ID, '🛒');
 
-  return [
-    `${uberEatsLogo} **Delivery — Order Terms**`,
-    '',
-    `**60% off before rounding.** ${cartEmoji} **Choose delivery → add your items → pay your confirmed price.** ${cartEmoji} **Keep the cart unlocked and Discord notifications on.** **Yes, I Agree** starts your order; **No, Close Ticket** deletes this ticket. ⚡ **Don't feel like waiting?** Head to **Text⁠auto-uber-eats** to self-serve — just deposit and place your order whenever.`,
-    '',
-    '**Public checkout privacy** · Anonymous is **ON** by default. Leave it on to hide your identity from checkout posts, or turn it **OFF** to show who ordered. Staff still sees your private ticket details.',
-  ].join('\n');
+  const embed = new EmbedBuilder()
+    .setAuthor({
+      name: 'GleeMart — Uber Eats Guide',
+      iconURL: guild.client.user?.displayAvatarURL({ extension: 'png', size: 128 }),
+    })
+    .setTitle('Delivery — Order Terms')
+    .setDescription(
+      [
+        `${uberEatsLogo} **60% off before rounding.**`,
+        '',
+        `${cartEmoji} **Choose delivery → add your items → pay your confirmed price.**`,
+        '',
+        `${cartEmoji} **Keep the cart unlocked and Discord notifications on.** **Yes, I Agree** starts your order; **No, Close Ticket** deletes this ticket.`,
+        '',
+        `⚡ **Don't feel like waiting?** Head to **Text⁠auto-uber-eats** to self-serve — just deposit and place your order whenever.`,
+        '',
+        '**Public checkout privacy** · Anonymous is **ON** by default. Leave it on to hide your identity from checkout posts, or turn it **OFF** to show who ordered. Staff still sees your private ticket details.',
+      ].join('\n')
+    )
+    .setThumbnail('https://cdn.discordapp.com/emojis/1520126641618288851.webp?size=96')
+    .setImage('https://images-ext-1.discordapp.net/external/tdsMn2g8p3c6SjxKXKWLfO8yuwzYaOUS9h0s26VlZUs/%3Fsize%3D128/https/cdn.discordapp.com/emojis/1563597447987732600.png?format=webp&quality=lossless')
+    .setColor('#00D084')
+    .setFooter({ text: 'GleeMart • Uber Eats Guide' });
+
+  const actionRows = [
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId('ubereats_agree')
+        .setLabel('Yes, I Agree')
+        .setStyle(ButtonStyle.Success)
+        .setEmoji('✅'),
+      new ButtonBuilder()
+        .setCustomId('ubereats_close')
+        .setLabel('No, Close Ticket')
+        .setStyle(ButtonStyle.Danger)
+        .setEmoji('❌'),
+      new ButtonBuilder()
+        .setCustomId('ubereats_question')
+        .setLabel('I Have a Question')
+        .setStyle(ButtonStyle.Secondary)
+        .setEmoji('❓'),
+    ),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId('ubereats_big_chain')
+        .setLabel('What is a Big Chain?')
+        .setStyle(ButtonStyle.Secondary)
+        .setEmoji('🍔'),
+      new ButtonBuilder()
+        .setCustomId('ubereats_eligible_chains')
+        .setLabel('Eligible Chains')
+        .setStyle(ButtonStyle.Secondary)
+        .setEmoji('📋'),
+    ),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId('ubereats_anonymous_toggle')
+        .setLabel('Anonymous Checkout: ON')
+        .setStyle(ButtonStyle.Success)
+        .setEmoji('🛡️'),
+    ),
+  ];
+
+  return { embed, components: actionRows };
 }
 
 function ticketUserError(message, userMessage, type = ErrorTypes.VALIDATION, context = {}) {
@@ -231,8 +289,10 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
     });
 
     if (config.uberEatsDeliveryGuideEnabled === true) {
+      const guideMessage = buildUberEatsDeliveryGuideMessage(guild);
       await channel.send({
-        content: buildUberEatsDeliveryGuideMessage(guild),
+        embeds: [guideMessage.embed],
+        components: guideMessage.components,
       });
     }
 
