@@ -258,9 +258,13 @@ const uberEatsGroupLinkModalHandler = {
 
       let parsedGroupLink;
       try {
-        const normalizedGroupLink = /^https?:\\/\\//i.test(groupLink)
-          ? groupLink
-          : `https://${groupLink}`;
+        // Avoid regex escaping issues entirely. URL() handles the rest of
+        // the validation, including query parameters and fragments.
+        const normalizedGroupLink =
+          groupLink.toLowerCase().startsWith('http://') ||
+          groupLink.toLowerCase().startsWith('https://')
+            ? groupLink
+            : `https://${groupLink}`;
         parsedGroupLink = new URL(normalizedGroupLink);
       } catch {
         parsedGroupLink = null;
