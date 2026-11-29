@@ -6,6 +6,12 @@ import createTicketHandler, {
   unclaimTicketHandler,
   reopenTicketHandler,
   deleteTicketHandler,
+  uberEatsAgreeHandler,
+  uberEatsCloseHandler,
+  uberEatsQuestionHandler,
+  uberEatsBigChainHandler,
+  uberEatsEligibleChainsHandler,
+  uberEatsAnonymousToggleHandler,
 } from '../../../handlers/ticketButtons.js';
 
 export default [
@@ -17,4 +23,10 @@ export default [
   unclaimTicketHandler,
   reopenTicketHandler,
   deleteTicketHandler,
+  uberEatsAgreeHandler,
+  uberEatsCloseHandler,
+  uberEatsQuestionHandler,
+  uberEatsBigChainHandler,
+  uberEatsEligibleChainsHandler,
+  uberEatsAnonymousToggleHandler,
 ];
