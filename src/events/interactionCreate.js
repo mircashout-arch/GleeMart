@@ -357,7 +357,11 @@ export default {
           ]);
 
           if (immediateAckButtonIds.has(customId) && !interaction.replied && !interaction.deferred) {
-            const acknowledged = await InteractionHelper.safeDefer(interaction, {
+            // Use a real ephemeral reply instead of a deferred "thinking" response.
+            // This guarantees the user immediately sees progress while ticket handlers
+            // continue with database/Discord API work.
+            const acknowledged = await InteractionHelper.safeReply(interaction, {
+              content: '⏳ **Creating your GleeMart Uber Eats ticket...**',
               flags: MessageFlags.Ephemeral,
             });
             if (!acknowledged) return;
