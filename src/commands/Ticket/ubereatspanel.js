@@ -17,22 +17,21 @@ const TICKET_OPENER_ROLE_ID = '1576393151680225290';
 const PANEL_MESSAGE = `:svc_ubereats: **60% OFF Uber Eats — Delivery Only**
 Your favorites, for less. Open a ticket and we’ll guide you through your order.
 
+🛒 **Minimum $30 order**
 🍽️ **Big chains & local restaurants**
-🛵 **Delivery subtotal: $15–$30**
+🛵 **Delivery only**
 
-Start Here
-1. Open a ticket and follow the Uber Eats guide.
-2. Confirm your restaurant and delivery address.
-3. Follow the group-order instructions and add your items.
-4. Pay your confirmed total, then watch for order updates.
+**Start Here**
+1. Open a ticket and send your Uber Eats group link.
+2. Place your order through the group link.
+3. Send a screenshot of your final Uber Eats total at checkout.
+4. GleeMart will calculate your price with **60% OFF**.
 
 :cur_money_bag: **Accepted Payments**
-:pay_cashapp: CashApp • :pay_zelle: Zelle • :pay_venmo: Venmo • :pay_chime: Chime • 💳 Card & more
+💚 **Chime** • 💙 **Zelle** • 🪙 **Crypto**
 
 👑 **Your Team**
 <@754770403049865237>`;
-
-const UBER_EATS_LOGO_URL = 'https://cdn.discordapp.com/emojis/1520126641618288851.webp?size=96';
 
 function resolveCustomEmojis(guild, message) {
     return message.replace(/:([a-zA-Z0-9_]+):/g, (match, name) => {
@@ -87,8 +86,8 @@ export default {
                 iconURL: interaction.client.user?.displayAvatarURL({ extension: 'png', size: 128 }),
             })
             .setTitle('60% OFF Uber Eats — Delivery Only')
-            .setDescription(panelMessage)
-            .setThumbnail(UBER_EATS_LOGO_URL)
+            .setDescription(panelMessage.replace(':svc_ubereats: ', '🟢 '))
+            .setThumbnail(interaction.client.user?.displayAvatarURL({ extension: 'png', size: 128 }))
             .setColor('#00D084')
             .setFooter({ text: 'GleeMart • Uber Eats Delivery' });
 
