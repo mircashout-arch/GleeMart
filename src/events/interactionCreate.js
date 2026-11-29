@@ -350,6 +350,18 @@ export default {
             );
           }
 
+          if (interaction.customId === 'create_ticket' && interaction.guildId) {
+            const openerRoleId = (await getGuildConfig(client, interaction.guildId, interactionTraceContext))?.ticketOpenerRoleId;
+
+            if (openerRoleId && !interaction.member?.roles?.cache?.has(openerRoleId)) {
+              await interaction.reply({
+                content: `You need the <@&${openerRoleId}> role to open a ticket.`,
+                flags: MessageFlags.Ephemeral,
+              });
+              return;
+            }
+          }
+
           try {
             await button.execute(interaction, client, args);
           } catch (error) {
