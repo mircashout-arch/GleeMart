@@ -145,7 +145,7 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
     const ticketConfig = config.tickets || {};
     
     const maxTicketsPerUser = config.maxTicketsPerUser ?? 3;
-    const currentTicketCount = await getUserTicketCount(guild.id, member.id);
+    const currentTicketCount = await getUserTicketCount(guild.id, member.id, guild);
     
     if (currentTicketCount >= maxTicketsPerUser) {
       ticketUserError(
