@@ -1573,6 +1573,7 @@ export {
   lyftEditRideDetailsHandler,
   lyftEditRideModalHandler,
   lyftConfirmRideHandler,
+  lyftRideTypeHandler,
   lyftBackStartHandler,
   lyftBackPickupHandler,
   lyftHelpHandler,
