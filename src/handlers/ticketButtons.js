@@ -824,7 +824,6 @@ const lyftQuestionHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-      await assertLyftCustomer(interaction, client, 'ask a question');
       await interaction.reply({
         content: '❓ **Have a question?** Send your question in this private ticket and a GleeMart team member will help you.',
         flags: MessageFlags.Ephemeral,
@@ -1231,7 +1230,6 @@ const lyftHelpHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-      await assertLyftCustomer(interaction, client, 'view ride help');
       await interaction.reply({
         embeds: [
           buildLyftFlowEmbed(interaction.guild, 'Lyft · Help', [
