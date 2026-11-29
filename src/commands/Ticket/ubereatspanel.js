@@ -83,12 +83,12 @@ export default {
         const panelBody = PANEL_MESSAGE.replace(/^:svc_ubereats: \*\*60% OFF Uber Eats — Delivery Only\*\*\n/, '');
         const panelMessage = resolveCustomEmojis(interaction.guild, interaction.client, panelBody);
 
-        const gleemartAvatar = interaction.client.user?.displayAvatarURL({ extension: 'png', size: 256 });
+        const uberEatsLogo = 'https://www.ubereats.com/favicon.ico';
 
         const embed = new EmbedBuilder()
             .setAuthor({
                 name: 'GleeMart — Powered by Uber Eats',
-                iconURL: gleemartAvatar,
+                iconURL: uberEatsLogo,
             })
             .setTitle(resolveCustomEmojis(
                 interaction.guild,
@@ -96,7 +96,7 @@ export default {
                 ':svc_ubereats: **60% OFF Uber Eats — Delivery Only**',
             ))
             .setDescription(panelMessage)
-            .setThumbnail(gleemartAvatar)
+            .setThumbnail(uberEatsLogo)
             .setColor('#00D084')
             .setFooter({ text: 'GleeMart • Uber Eats Delivery' });
 
