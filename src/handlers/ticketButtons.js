@@ -248,7 +248,7 @@ const uberEatsGroupLinkModalHandler = {
       }
 
       const groupLink = interaction.fields.getTextInputValue('group_link').trim();
-      if (!/^https?:\\/\\/(www\\.)?ubereats\\.com\\//i.test(groupLink)) {
+      if (!/^https?:\/\/(www\.)?ubereats\.com\//i.test(groupLink)) {
         return await replyUserError(interaction, {
           type: ErrorTypes.VALIDATION,
           message: 'Please send a valid Uber Eats group-order link.',
