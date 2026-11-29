@@ -14,21 +14,7 @@ import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
 
 const TICKET_OPENER_ROLE_ID = '1576393151680225290';
 
-const PANEL_MESSAGE = `:svc_ubereats: HALF OFF Uber Eats — Pickup & Delivery
-Your favorites, for less. Open a ticket and we’ll guide you through your order.
-
-🍽️ Big chains & local restaurants
-🛍️ Pickup subtotal: $15–$30
-🛵 Delivery subtotal: $15–$30
-
-Start Here
-1. Open a ticket and follow the Uber Eats guide.
-2. Confirm your restaurant and address.
-3. Follow the group-order instructions and add your items.
-4. Pay your confirmed total, then watch for order updates.
-
-:cur_money_bag: Accepted Payments
-:pay_cashapp: CashApp • :pay_zelle: Zelle • :pay_venmo: Venmo • :pay_chime: Chime • 💳 Card & more`;
+const PANEL_MESSAGE = `:svc_ubereats: **GleeMart — Uber Eats Guide**\n\n**60% OFF Uber Eats Delivery**\nYour favorites for less. Open a ticket and we’ll guide you through your delivery order.\n\n🛵 **Delivery only**\n💸 **60% off before rounding**\n🍽️ **Big chains & local restaurants**\n\n**Your team:** <@754770403049865237>\n\n**Start Here**\n1. Open a ticket and follow the Uber Eats guide.\n2. Confirm your restaurant and delivery address.\n3. Follow the order instructions and add your items.\n4. Pay your confirmed total, then watch for order updates.\n\n:cur_money_bag: **Accepted Payments**\n:pay_cashapp: CashApp • :pay_zelle: Zelle • :pay_venmo: Venmo • :pay_chime: Chime • 💳 Card & more`;
 
 function resolveCustomEmojis(guild, message) {
     return message.replace(/:([a-zA-Z0-9_]+):/g, (match, name) => {
@@ -78,9 +64,10 @@ export default {
         const panelMessage = resolveCustomEmojis(interaction.guild, PANEL_MESSAGE);
 
         const embed = new EmbedBuilder()
-            .setTitle('GleeMart - Powered by Uber Eats')
+            .setTitle('GleeMart — Uber Eats Guide')
             .setDescription(panelMessage)
-            .setColor(getColor('info'));
+            .setColor(0x57F287)
+            .setThumbnail('https://cdn.discordapp.com/emojis/1520126641618288851.webp?size=96');
 
         const buttonRow = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
