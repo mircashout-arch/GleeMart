@@ -707,4 +707,8 @@ export {
   uberEatsBigChainHandler,
   uberEatsEligibleChainsHandler,
   uberEatsAnonymousToggleHandler,
+  uberEatsGroupLinkHandler,
+  uberEatsFinalTotalHandler,
+  uberEatsGroupLinkModalHandler,
+  uberEatsFinalTotalModalHandler,
 };
