@@ -266,6 +266,12 @@ const uberEatsGroupLinkModalHandler = {
   async execute(interaction) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
+
+      // A modal submission must be acknowledged immediately. The group-link
+      // flow can perform database writes and create/find the staff log channel,
+      // which can exceed Discord's interaction acknowledgement window.
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
       const ticketData = await getTicketData(interaction.guildId, interaction.channelId);
       if (!ticketData) {
         return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'This is not a ticket channel.' });
@@ -340,7 +346,7 @@ const uberEatsGroupLinkModalHandler = {
         },
       });
 
-      await interaction.reply({
+      await interaction.editReply({
         embeds: [buildGroupLinkReceivedEmbed(interaction.guild, groupLink)],
         components: buildUnlockButtons(),
       });
