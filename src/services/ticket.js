@@ -415,10 +415,10 @@ export async function closeTicket(channel, closer, reason = 'No reason provided'
     }
     
     const messages = await channel.messages.fetch();
-    const ticketMessage = messages.find(m => 
-      m.embeds.length > 0 && 
-      m.embeds[0].title?.startsWith('Ticket #')
-    );
+    const ticketMessage = messages.find(m => {
+      const title = m.embeds?.[0]?.title || '';
+      return title.startsWith('Ticket #') || title === 'GleeMart — Uber Eats Delivery Order';
+    });
     
     if (ticketMessage) {
       const embed = ticketMessage.embeds[0];
@@ -508,10 +508,10 @@ export async function claimTicket(channel, claimer) {
     await saveTicketData(channel.guild.id, channel.id, ticketData);
     
     const messages = await channel.messages.fetch();
-    const ticketMessage = messages.find(m => 
-      m.embeds.length > 0 && 
-      m.embeds[0].title?.startsWith('Ticket #')
-    );
+    const ticketMessage = messages.find(m => {
+      const title = m.embeds?.[0]?.title || '';
+      return title.startsWith('Ticket #') || title === 'GleeMart — Uber Eats Delivery Order';
+    });
     
     if (ticketMessage) {
       const embed = ticketMessage.embeds[0];
@@ -634,10 +634,10 @@ export async function reopenTicket(channel, reopener) {
     }
     
     const messages = await channel.messages.fetch();
-    const ticketMessage = messages.find(m => 
-      m.embeds.length > 0 && 
-      m.embeds[0].title?.startsWith('Ticket #')
-    );
+    const ticketMessage = messages.find(m => {
+      const title = m.embeds?.[0]?.title || '';
+      return title.startsWith('Ticket #') || title === 'GleeMart — Uber Eats Delivery Order';
+    });
     
     if (ticketMessage) {
       const embed = ticketMessage.embeds[0];
@@ -956,10 +956,10 @@ export async function unclaimTicket(channel, unclaimer) {
     await saveTicketData(channel.guild.id, channel.id, ticketData);
     
     const messages = await channel.messages.fetch();
-    const ticketMessage = messages.find(m => 
-      m.embeds.length > 0 && 
-      m.embeds[0].title?.startsWith('Ticket #')
-    );
+    const ticketMessage = messages.find(m => {
+      const title = m.embeds?.[0]?.title || '';
+      return title.startsWith('Ticket #') || title === 'GleeMart — Uber Eats Delivery Order';
+    });
     
     if (ticketMessage) {
       const embed = ticketMessage.embeds[0];
@@ -1066,10 +1066,10 @@ export async function updateTicketPriority(channel, priority, updater) {
     }
     
     const messages = await channel.messages.fetch();
-    const ticketMessage = messages.find(m => 
-      m.embeds.length > 0 && 
-      m.embeds[0].title?.startsWith('Ticket #')
-    );
+    const ticketMessage = messages.find(m => {
+      const title = m.embeds?.[0]?.title || '';
+      return title.startsWith('Ticket #') || title === 'GleeMart — Uber Eats Delivery Order';
+    });
     
     if (ticketMessage) {
       const embed = ticketMessage.embeds[0];
