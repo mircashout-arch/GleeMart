@@ -51,7 +51,7 @@ function buildUberEatsDeliveryGuideMessage(guild) {
         `⚡ **Don't feel like waiting?** Head to **Text⁠auto-uber-eats** to self-serve — just deposit and place your order whenever.`,
         '',
         '**Public checkout privacy** · Anonymous is **ON** by default. Leave it on to hide your identity from checkout posts, or turn it **OFF** to show who ordered. Staff still sees your private ticket details.',
-      ].join('\\n')
+      ].join('\n')
     )
     .setThumbnail('https://cdn.discordapp.com/emojis/1520126641618288851.webp?size=96')
     .setImage('https://images-ext-1.discordapp.net/external/tdsMn2g8p3c6SjxKXKWLfO8yuwzYaOUS9h0s26VlZUs/%3Fsize%3D128/https/cdn.discordapp.com/emojis/1563597447987732600.png?format=webp&quality=lossless')
