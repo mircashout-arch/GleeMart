@@ -176,7 +176,9 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
       });
     }
     
-    const ticketNumber = await getNextTicketNumber(guild.id);
+    // Use the ticket counter function that is actually imported/exported by the database layer.
+    // getNextTicketNumber() does not exist and caused ticket creation to throw here.
+    const ticketNumber = await incrementTicketCounter(guild.id);
     
     let channelName = `ticket-${ticketNumber}`;
     
