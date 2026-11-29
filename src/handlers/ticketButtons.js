@@ -114,6 +114,13 @@ const createTicketHandler = {
       const deferSuccess = await InteractionHelper.safeDefer(interaction, { flags: MessageFlags.Ephemeral });
       if (!deferSuccess) return;
 
+      // Resolve Discord's "thinking" state immediately. Ticket creation performs
+      // database and Discord API work that can take longer than the interaction
+      // acknowledgement window, so never leave the deferred reply untouched.
+      await interaction.editReply({
+        content: '⏳ **Creating your GleeMart Uber Eats ticket...**',
+      });
+
       const rateLimitKey = `${interaction.user.id}:create_ticket`;
       const allowed = await checkRateLimit(rateLimitKey, 3, 60000);
       if (!allowed) {
@@ -155,12 +162,15 @@ const createTicketHandler = {
       });
     } catch (error) {
       logger.error('Error creating ticket:', error);
-      if (!interaction.replied && !interaction.deferred) {
-        await replyUserError(interaction, {
-          type: ErrorTypes.UNKNOWN,
-          message: 'Could not open your ticket. Please try again.',
-        });
-      }
+
+      // The interaction is already acknowledged by this point, so the old
+      // "only reply if not deferred" branch could leave Discord stuck on
+      // "GleeMart is thinking" whenever ticket creation failed or timed out.
+      await handleInteractionError(interaction, error, {
+        type: 'button',
+        customId: interaction.customId,
+        handler: 'create_ticket',
+      });
     }
   },
 };
