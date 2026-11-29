@@ -101,7 +101,7 @@ export function buildRetryScreenshotEmbed(guild) {
   ].join('\n'));
 }
 
-export function buildGroupLinkReceivedEmbed(guild) {
+export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
   return buildUberEatsFlowEmbed(guild, 'Group Order Received', [
     'Your Uber Eats group-order link has been received. The cart is already attached to that group order.',
     '',
