@@ -30,7 +30,10 @@ async function getOrCreateUberEatsGroupLinkLogChannel(client, guild, config) {
 
   const staffRoleId = config.ticketStaffRoleId || null;
   const adminRoleId = config.adminRole || config.adminRoleId || null;
-  const permissionOverwrites = [{ id: guild.id, deny: ['ViewChannel'] }];
+  const permissionOverwrites = [
+    { id: guild.id, deny: ['ViewChannel'] },
+    ...(guild.members.me ? [{ id: guild.members.me.id, allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory', 'EmbedLinks', 'ManageChannels'] }] : []),
+  ];
 
   for (const roleId of [staffRoleId, adminRoleId]) {
     if (roleId && !permissionOverwrites.some(overwrite => overwrite.id === roleId)) {
@@ -41,10 +44,15 @@ async function getOrCreateUberEatsGroupLinkLogChannel(client, guild, config) {
     }
   }
 
+  const logsCategory = guild.channels.cache.find(
+    channel => channel.type === ChannelType.GuildCategory && channel.name.toLowerCase().includes('log')
+  );
+
   const created = await guild.channels.create({
     name: 'ubereats-group-links',
     type: ChannelType.GuildText,
     topic: 'GleeMart Uber Eats group-order links — staff/admin only.',
+    parent: logsCategory?.id,
     permissionOverwrites,
   });
 
