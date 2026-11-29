@@ -3,7 +3,7 @@ import { createEmbed, successEmbed } from '../utils/embeds.js';
 import { createTicket, closeTicket, claimTicket, updateTicketPriority } from '../services/ticket.js';
 import { getTicketData, saveTicketData } from '../utils/database.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
-import { logTicketEvent } from '../utils/ticket/ticketLogging.js';
+import { logTicketEvent, logUberEatsGroupLink } from '../utils/ticket/ticketLogging.js';
 import { logger } from '../utils/logger.js';
 import { InteractionHelper } from '../utils/interactionHelper.js';
 import { checkRateLimit } from '../utils/rateLimiter.js';
@@ -311,8 +311,29 @@ const uberEatsGroupLinkModalHandler = {
         },
       });
 
+      const ticketNumber =
+        ticketData.ticketNumber ||
+        interaction.channel.name.match(/(?:ticket-)?(\\d+)$/i)?.[1] ||
+        ticketData.id;
+
+      await logUberEatsGroupLink({
+        client: interaction.client,
+        guildId: interaction.guildId,
+        event: {
+          type: 'ubereats_group_link',
+          ticketId: interaction.channelId,
+          ticketNumber,
+          userId: interaction.user.id,
+          executorId: interaction.user.id,
+          metadata: {
+            groupLink,
+            submittedAt: new Date().toISOString(),
+          },
+        },
+      });
+
       await interaction.reply({
-        content: '🔗 **Group link received.** Open the link, build your delivery order, and when you reach checkout, send a **screenshot of the final Uber Eats total** in this ticket.',
+        content: '🔗 **Group order link received.** Your cart is already attached to that link, so you do **not** need to build the order again.\\n\\n**Next step:** Open the group-order link you just submitted, review the cart, continue to checkout, and send a **screenshot of the final total before placing the order** in this ticket.\\n\\nOnce the screenshot is sent, **GleeMart staff will review it and continue the order.**',
       });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_group_link' });
