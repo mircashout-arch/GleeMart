@@ -1172,6 +1172,9 @@ const lyftBackStartHandler = {
       const resetFlow = {
         stage: 'start',
         anonymousCheckout: true,
+        pickupAddress: null,
+        dropoffAddress: null,
+        rideType: null,
         resetAt: new Date().toISOString(),
       };
 
