@@ -297,7 +297,7 @@ const uberEatsFinalTotalModalHandler = {
             '**Payment methods:** Chime • Zelle • Crypto',
             '',
             'Please wait for GleeMart staff to confirm payment instructions before sending payment.',
-          ].join('\\n')
+          ].join('\n')
         )],
       });
     } catch (error) {
