@@ -109,14 +109,13 @@ const createTicketHandler = {
     try {
       if (!(await ensureGuildContext(interaction))) return;
 
-      // Acknowledge the button immediately with a real ephemeral reply.
-      // This avoids Discord's ~3 second acknowledgement deadline without putting
-      // the interaction into the "thinking" state.
-      const acknowledged = await InteractionHelper.safeReply(interaction, {
+      // interactionCreate.js has already performed the single acknowledgement
+      // for create_ticket. Do not route this response through InteractionHelper /
+      // ResponseCoordinator again: that layer can treat the deferred interaction
+      // as already handled and leave the user on Discord's "thinking" state.
+      await interaction.editReply({
         content: '⏳ **Creating your GleeMart Uber Eats ticket...**',
-        flags: MessageFlags.Ephemeral,
       });
-      if (!acknowledged) return;
 
       const rateLimitKey = `${interaction.user.id}:create_ticket`;
       const allowed = await checkRateLimit(rateLimitKey, 3, 60000);
