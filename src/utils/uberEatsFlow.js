@@ -108,7 +108,8 @@ export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
     '**Next Step**',
     'Open the group-order link you submitted and select **Unlock Your Group Order**. Continue with the items already in the group order until you reach checkout.',
     '',
-    'Once unlocked, return here and press **I Unlocked My Group Order**.',
+    '**Then send a clear screenshot of the Uber Eats checkout page showing the final Total, fees, and taxes in this ticket.**',
+    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **60% OFF** price automatically.',
   ].join('\n'));
 }
 
