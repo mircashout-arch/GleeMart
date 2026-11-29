@@ -31,6 +31,13 @@ Your favorites, for less. Open a ticket and we’ll guide you through your order
 :cur_money_bag: **Accepted Payments**
 :pay_cashapp: CashApp • :pay_zelle: Zelle • :pay_venmo: Venmo • :pay_chime: Chime • 💳 Card & more`;
 
+function resolveCustomEmojis(guild, message) {
+    return message.replace(/:([a-zA-Z0-9_]+):/g, (match, name) => {
+        const emoji = guild.emojis.cache.find((item) => item.name === name);
+        return emoji ? emoji.toString() : match;
+    });
+}
+
 export default {
     data: new SlashCommandBuilder()
         .setName('ubereatspanel')
@@ -69,9 +76,11 @@ export default {
             });
         }
 
+        const panelMessage = resolveCustomEmojis(interaction.guild, PANEL_MESSAGE);
+
         const embed = new EmbedBuilder()
             .setTitle('GleeMart — Powered by Uber Eats')
-            .setDescription(PANEL_MESSAGE)
+            .setDescription(panelMessage)
             .setColor(getColor('info'));
 
         const buttonRow = new ActionRowBuilder().addComponents(
@@ -88,7 +97,7 @@ export default {
         });
 
         guildConfig.ticketPanelMessageId = sentPanel.id;
-        guildConfig.ticketPanelMessage = PANEL_MESSAGE;
+        guildConfig.ticketPanelMessage = panelMessage;
         guildConfig.ticketOpenerRoleId = TICKET_OPENER_ROLE_ID;
         if (client.db) {
             await setGuildConfig(client, interaction.guildId, guildConfig);
