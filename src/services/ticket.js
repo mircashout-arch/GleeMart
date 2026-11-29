@@ -18,6 +18,7 @@ import { logTicketEvent } from '../utils/ticket/ticketLogging.js';
 import { createError, ErrorTypes } from '../utils/errorHandler.js';
 import { ensureTypedServiceError, wrapServiceBoundary } from '../utils/serviceErrorBoundary.js';
 import { PRIORITY_MAP } from '../utils/helpers.js';
+import { buildLyftInitialGuide } from '../utils/lyftFlow.js';
 const TICKET_DELETE_DELAY_MS = 3000;
 const TICKET_DELETE_DELAY_SECONDS = Math.floor(TICKET_DELETE_DELAY_MS / 1000);
 const TICKET_SERVICE = 'ticketService';
@@ -139,9 +140,10 @@ export const getUserTicketCount = wrapServiceBoundary(async function getUserTick
   context: {},
 });
 
-export async function createTicket(guild, member, categoryId, reason = 'No reason provided', priority = 'none') {
+export async function createTicket(guild, member, categoryId, reason = 'No reason provided', priority = 'none', service = null) {
   try {
     const config = await getGuildConfig(guild.client, guild.id);
+    const serviceType = service || (config.uberEatsDeliveryGuideEnabled === true ? 'ubereats' : 'generic');
     const ticketConfig = config.tickets || {};
     
     const maxTicketsPerUser = config.maxTicketsPerUser ?? 3;
@@ -228,19 +230,27 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
       claimedBy: null,
       priority: priority || 'none',
       reason,
+      service: serviceType,
     };
     
     await saveTicketData(guild.id, channel.id, ticketData);
     
     const priorityInfo = PRIORITY_MAP[priority] || PRIORITY_MAP.none;
     
-    const isUberEatsTicket = config.uberEatsDeliveryGuideEnabled === true;
+    const isUberEatsTicket = serviceType === 'ubereats';
+    const isLyftTicket = serviceType === 'lyft';
     const embed = createEmbed({
-      title: isUberEatsTicket ? 'GleeMart — Uber Eats Delivery Order' : `Ticket #${ticketNumber}`,
+      title: isUberEatsTicket
+        ? 'GleeMart — Uber Eats Delivery Order'
+        : isLyftTicket
+          ? 'GleeMart — Lyft Ride Services'
+          : `Ticket #${ticketNumber}`,
       description: isUberEatsTicket
         ? `${member.toString()}, welcome to GleeMart. Your Uber Eats delivery order is ready to begin.\\n\\n**Minimum order:** $30\\n**Discount:** 60% OFF\\n**Payment:** Chime • Zelle • Crypto`
-        : `${member.toString()}, thanks for creating a ticket!\\n\\n**Reason:** ${reason}\\n**Priority:** ${priorityInfo.emoji} ${priorityInfo.label}`,
-      color: isUberEatsTicket ? '#00D084' : priorityInfo.color,
+        : isLyftTicket
+          ? `${member.toString()}, welcome to GleeMart. Your Lyft ride request is ready to begin.\\n\\n**Discount:** 55% OFF\\n**Ride Services:** Regular • XL • Black Truck (Luxury)\\n**Payment:** Chime • Zelle • Crypto`
+          : `${member.toString()}, thanks for creating a ticket!\\n\\n**Reason:** ${reason}\\n**Priority:** ${priorityInfo.emoji} ${priorityInfo.label}`,
+      color: isUberEatsTicket ? '#00D084' : isLyftTicket ? '#FF00BF' : priorityInfo.color,
       fields: [
         { name: 'Status', value: '🟢 Open', inline: true },
         { name: 'Claimed By', value: 'Not claimed', inline: true },
@@ -274,8 +284,14 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
       components: [row] 
     });
 
-    if (config.uberEatsDeliveryGuideEnabled === true) {
+    if (isUberEatsTicket) {
       const guideMessage = buildUberEatsDeliveryGuideMessage(guild);
+      await channel.send({
+        embeds: [guideMessage.embed],
+        components: guideMessage.components,
+      });
+    } else if (isLyftTicket) {
+      const guideMessage = buildLyftInitialGuide(guild);
       await channel.send({
         embeds: [guideMessage.embed],
         components: guideMessage.components,
