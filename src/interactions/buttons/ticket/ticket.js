@@ -12,6 +12,8 @@ import createTicketHandler, {
   uberEatsBigChainHandler,
   uberEatsEligibleChainsHandler,
   uberEatsAnonymousToggleHandler,
+  uberEatsGroupLinkHandler,
+  uberEatsFinalTotalHandler,
 } from '../../../handlers/ticketButtons.js';
 
 export default [
@@ -29,4 +31,6 @@ export default [
   uberEatsBigChainHandler,
   uberEatsEligibleChainsHandler,
   uberEatsAnonymousToggleHandler,
+  uberEatsGroupLinkHandler,
+  uberEatsFinalTotalHandler,
 ];

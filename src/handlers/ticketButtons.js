@@ -1,6 +1,7 @@
 import { ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, AttachmentBuilder, MessageFlags } from 'discord.js';
 import { createEmbed, successEmbed } from '../utils/embeds.js';
 import { createTicket, closeTicket, claimTicket, updateTicketPriority } from '../services/ticket.js';
+import { getTicketData, saveTicketData } from '../utils/database.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
 import { logTicketEvent } from '../utils/ticket/ticketLogging.js';
 import { logger } from '../utils/logger.js';
@@ -111,45 +112,48 @@ const createTicketHandler = {
       const rateLimitKey = `${interaction.user.id}:create_ticket`;
       const allowed = await checkRateLimit(rateLimitKey, 3, 60000);
       if (!allowed) {
-        await replyUserError(interaction, { type: ErrorTypes.RATE_LIMIT, message: 'You are creating tickets too quickly. Please wait a minute and try again.' });
+        await replyUserError(interaction, {
+          type: ErrorTypes.RATE_LIMIT,
+          message: 'You are creating tickets too quickly. Please wait a minute and try again.',
+        });
         return;
       }
 
       const config = await getGuildConfig(client, interaction.guildId);
       const maxTicketsPerUser = config.maxTicketsPerUser || 3;
-      
       const { getUserTicketCount } = await import('../services/ticket.js');
       const currentTicketCount = await getUserTicketCount(interaction.guildId, interaction.user.id);
-      
+
       if (currentTicketCount >= maxTicketsPerUser) {
-        return await replyUserError(interaction, { type: ErrorTypes.UNKNOWN, message: `You have reached the maximum number of open tickets (${maxTicketsPerUser}).\n\nPlease close your existing tickets before creating a new one.\n\n**Current Tickets:** ${currentTicketCount}/${maxTicketsPerUser}` });
+        return await replyUserError(interaction, {
+          type: ErrorTypes.UNKNOWN,
+          message: `You have reached the maximum number of open tickets (${maxTicketsPerUser}).\n\nPlease close your existing tickets before creating a new one.\n\n**Current Tickets:** ${currentTicketCount}/${maxTicketsPerUser}`,
+        });
       }
-      
-      const modal = new ModalBuilder()
-        .setCustomId('create_ticket_modal')
-        .setTitle('Create a Ticket');
 
-      const reasonInput = new TextInputBuilder()
-        .setCustomId('reason')
-        .setLabel('Why are you creating this ticket?')
-        .setStyle(TextInputStyle.Paragraph)
-        .setPlaceholder('Describe your issue...')
-        .setRequired(true)
-        .setMaxLength(1000);
+      const { createTicket } = await import('../services/ticket.js');
+      await createTicket(
+        interaction.guild,
+        interaction.member,
+        config.ticketCategoryId,
+        'Uber Eats delivery order',
+      );
 
-      const actionRow = new ActionRowBuilder().addComponents(reasonInput);
-      modal.addComponents(actionRow);
-
-      await interaction.showModal(modal);
+      await interaction.reply({
+        content: '✅ Your GleeMart Uber Eats delivery ticket has been opened.',
+        flags: MessageFlags.Ephemeral,
+      });
     } catch (error) {
-      logger.error('Error creating ticket modal:', error);
+      logger.error('Error creating ticket:', error);
       if (!interaction.replied && !interaction.deferred) {
-        await replyUserError(interaction, { type: ErrorTypes.UNKNOWN, message: 'Could not open ticket creation form.' });
+        await replyUserError(interaction, {
+          type: ErrorTypes.UNKNOWN,
+          message: 'Could not open your ticket. Please try again.',
+        });
       }
     }
-  }
+  },
 };
-
 const createTicketModalHandler = {
   name: 'create_ticket_modal',
   async execute(interaction, client) {
@@ -213,6 +217,93 @@ const closeTicketHandler = {
       }
     }
   }
+};
+
+const uberEatsGroupLinkModalHandler = {
+  name: 'ubereats_group_link_modal',
+  async execute(interaction) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+
+      const ticketData = await getTicketData(interaction.guildId, interaction.channelId);
+      if (!ticketData) {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'This is not a ticket channel.' });
+      }
+
+      const groupLink = interaction.fields.getTextInputValue('group_link').trim();
+      if (!/^https?:\\/\\/(www\\.)?ubereats\\.com\\//i.test(groupLink)) {
+        return await replyUserError(interaction, {
+          type: ErrorTypes.VALIDATION,
+          message: 'Please send a valid Uber Eats group-order link.',
+        });
+      }
+
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...ticketData,
+        uberEatsFlow: {
+          ...(ticketData.uberEatsFlow || {}),
+          stage: 'awaiting_screenshot',
+          groupLink,
+          groupLinkSubmittedAt: new Date().toISOString(),
+        },
+      });
+
+      await interaction.reply({
+        content: '🔗 **Group link received.** Open the link, build your delivery order, and when you reach checkout, send a **screenshot of the final Uber Eats total** in this ticket.',
+      });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_group_link' });
+    }
+  },
+};
+
+const uberEatsFinalTotalModalHandler = {
+  name: 'ubereats_final_total_modal',
+  async execute(interaction) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+
+      const ticketData = await getTicketData(interaction.guildId, interaction.channelId);
+      if (!ticketData) {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'This is not a ticket channel.' });
+      }
+
+      const raw = interaction.fields.getTextInputValue('final_total').replace(/[$,\\s]/g, '');
+      const finalTotal = Number(raw);
+      if (!Number.isFinite(finalTotal) || finalTotal <= 0) {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Enter a valid final total, such as 42.50.' });
+      }
+
+      const customerTotal = Math.round(finalTotal * 0.4 * 100) / 100;
+
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...ticketData,
+        uberEatsFlow: {
+          ...(ticketData.uberEatsFlow || {}),
+          stage: 'payment_pending',
+          finalTotal,
+          customerTotal,
+          calculatedAt: new Date().toISOString(),
+        },
+      });
+
+      await interaction.reply({
+        embeds: [successEmbed(
+          'GleeMart Total',
+          [
+            `Uber Eats final total: **${finalTotal.toFixed(2)}**`,
+            `GleeMart price after **60% OFF**: **${customerTotal.toFixed(2)}**`,
+            '',
+            '**Payment methods:** Chime • Zelle • Crypto',
+            '',
+            'Please wait for GleeMart staff to confirm payment instructions before sending payment.',
+          ].join('\n')
+        )],
+      });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_final_total' });
+    }
+  },
 };
 
 const closeTicketModalHandler = {
@@ -305,6 +396,50 @@ const uberEatsAnonymousToggleHandler = {
       content: '🛡️ **Anonymous Checkout is ON.** Leave it on to hide your identity from checkout posts. Staff can still see your private ticket details.',
       flags: MessageFlags.Ephemeral,
     });
+  },
+};
+
+const uberEatsGroupLinkHandler = {
+  name: 'ubereats_group_link',
+  async execute(interaction) {
+    if (!(await ensureGuildContext(interaction))) return;
+
+    const modal = new ModalBuilder()
+      .setCustomId('ubereats_group_link_modal')
+      .setTitle('Uber Eats Group Link');
+
+    const linkInput = new TextInputBuilder()
+      .setCustomId('group_link')
+      .setLabel('Paste the Uber Eats group link')
+      .setStyle(TextInputStyle.Short)
+      .setPlaceholder('https://www.ubereats.com/group-order/...')
+      .setRequired(true)
+      .setMaxLength(1000);
+
+    modal.addComponents(new ActionRowBuilder().addComponents(linkInput));
+    await interaction.showModal(modal);
+  },
+};
+
+const uberEatsFinalTotalHandler = {
+  name: 'ubereats_final_total',
+  async execute(interaction) {
+    if (!(await ensureGuildContext(interaction))) return;
+
+    const modal = new ModalBuilder()
+      .setCustomId('ubereats_final_total_modal')
+      .setTitle('Final Uber Eats Total');
+
+    const totalInput = new TextInputBuilder()
+      .setCustomId('final_total')
+      .setLabel('Final total shown at checkout')
+      .setStyle(TextInputStyle.Short)
+      .setPlaceholder('30.00')
+      .setRequired(true)
+      .setMaxLength(20);
+
+    modal.addComponents(new ActionRowBuilder().addComponents(totalInput));
+    await interaction.showModal(modal);
   },
 };
 
