@@ -127,7 +127,7 @@ const createTicketHandler = {
       if (currentTicketCount >= maxTicketsPerUser) {
         return await replyUserError(interaction, {
           type: ErrorTypes.UNKNOWN,
-          message: `You have reached the maximum number of open tickets (${maxTicketsPerUser}).\\n\\nPlease close your existing tickets before creating a new one.\\n\\n**Current Tickets:** ${currentTicketCount}/${maxTicketsPerUser}`,
+          message: `You have reached the maximum number of open tickets (${maxTicketsPerUser}).\n\nPlease close your existing tickets before creating a new one.\n\n**Current Tickets:** ${currentTicketCount}/${maxTicketsPerUser}`,
         });
       }
 
