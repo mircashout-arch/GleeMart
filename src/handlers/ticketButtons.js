@@ -271,15 +271,33 @@ const uberEatsGroupLinkModalHandler = {
       }
 
       const hostname = parsedGroupLink?.hostname?.toLowerCase() || '';
-      const isUberEatsHost =
-        hostname === 'ubereats.com' || hostname.endsWith('.ubereats.com');
-      const isGroupOrderPath =
-        parsedGroupLink?.pathname?.toLowerCase().startsWith('/group-order/') === true;
+      const pathname = parsedGroupLink?.pathname?.toLowerCase() || '';
 
-      if (!parsedGroupLink || parsedGroupLink.protocol !== 'https:' || !isUberEatsHost || !isGroupOrderPath) {
+      // Uber Eats currently uses multiple valid group-order share domains.
+      // Accept both the classic ubereats.com format and the newer
+      // eats.uber.com/group-orders/<id>/join format.
+      const isUberEatsHost =
+        hostname === 'ubereats.com' ||
+        hostname.endsWith('.ubereats.com') ||
+        hostname === 'eats.uber.com';
+
+      const isGroupOrderPath =
+        pathname.startsWith('/group-order/') ||
+        pathname.startsWith('/group-orders/');
+
+      const isEatsUberJoinPath =
+        hostname === 'eats.uber.com' &&
+        /^\/group-orders\/[^/]+\/join\/?$/.test(pathname);
+
+      if (
+        !parsedGroupLink ||
+        parsedGroupLink.protocol !== 'https:' ||
+        !isUberEatsHost ||
+        (!isGroupOrderPath && !isEatsUberJoinPath)
+      ) {
         return await replyUserError(interaction, {
           type: ErrorTypes.VALIDATION,
-          message: 'Please send a valid Uber Eats group-order link (for example, https://www.ubereats.com/group-order/...).',
+          message: 'Please send a valid Uber Eats group-order invite link.',
         });
       }
 
@@ -458,7 +476,7 @@ const uberEatsGroupLinkHandler = {
       .setCustomId('group_link')
       .setLabel('Paste the Uber Eats group link')
       .setStyle(TextInputStyle.Short)
-      .setPlaceholder('https://www.ubereats.com/group-order/...')
+      .setPlaceholder('https://eats.uber.com/group-orders/.../join')
       .setRequired(true)
       .setMaxLength(1000);
 
