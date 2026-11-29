@@ -341,7 +341,7 @@ const uberEatsGroupLinkModalHandler = {
       });
 
       await interaction.reply({
-        embeds: [buildGroupLinkReceivedEmbed(interaction.guild)],
+        embeds: [buildGroupLinkReceivedEmbed(interaction.guild, groupLink)],
         components: buildUnlockButtons(),
       });
     } catch (error) {
