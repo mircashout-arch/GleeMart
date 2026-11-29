@@ -189,11 +189,13 @@ export async function logLyftRide({ client, guildId, event }) {
         { name: 'Ticket', value: `#${ticketNumber}`, inline: true },
         { name: 'Customer', value: userMention, inline: true },
         { name: 'Ride Type', value: rideType, inline: true },
+        { name: 'Discount', value: '55% OFF', inline: true },
       ],
       fields: [
         { name: 'Pickup', value: pickup || 'Not provided', inline: false },
         { name: 'Drop-off', value: dropoff || 'Not provided', inline: false },
         { name: 'Private Ticket', value: ticketRef, inline: false },
+        { name: 'Accepted Payment Methods', value: 'Chime • Zelle • Crypto', inline: false },
       ],
       author: await resolveUserAuthor(guild.client, event.userId),
       footer: { text: 'GleeMart • Lyft Ride Logs' },
