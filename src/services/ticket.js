@@ -291,7 +291,7 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
         components: guideMessage.components,
       });
     } else if (isLyftTicket) {
-      const guideMessage = buildLyftInitialGuide(guild);
+      const guideMessage = buildLyftInitialGuide(guild, member);
       await channel.send({
         embeds: [guideMessage.embed],
         components: guideMessage.components,
