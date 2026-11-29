@@ -59,7 +59,7 @@ function buildUberEatsDeliveryGuideMessage(guild) {
         'GleeMart takes **60% OFF** the final total, so you pay the remaining **40%**.',
         '',
         'After the screenshot is received, enter the final total shown at checkout so GleeMart can calculate your amount.',
-      ].join('\\n')
+      ].join('\n')
     )
     .setColor('#00D084')
     .setFooter({ text: 'GleeMart • Uber Eats Delivery' });
