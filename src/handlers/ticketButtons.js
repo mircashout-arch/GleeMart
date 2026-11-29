@@ -3,7 +3,7 @@ import { createEmbed, successEmbed } from '../utils/embeds.js';
 import { createTicket, closeTicket, claimTicket, updateTicketPriority } from '../services/ticket.js';
 import { getTicketData, saveTicketData } from '../utils/database.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
-import { logTicketEvent, logUberEatsGroupLink } from '../utils/ticket/ticketLogging.js';
+import { logTicketEvent, logUberEatsGroupLink, logLyftRide } from '../utils/ticket/ticketLogging.js';
 import { logger } from '../utils/logger.js';
 import { InteractionHelper } from '../utils/interactionHelper.js';
 import { checkRateLimit } from '../utils/rateLimiter.js';
@@ -21,6 +21,17 @@ import {
   buildUberEatsFlowEmbed,
   buildRetryScreenshotEmbed,
 } from '../utils/uberEatsFlow.js';
+import {
+  buildLyftInitialGuide,
+  buildLyftPickupStep,
+  buildLyftDropoffStep,
+  buildLyftRideDetailsStep,
+  buildLyftRideTypeSelect,
+  buildLyftPickupButtons,
+  buildLyftDropoffButtons,
+  buildLyftConfirmButtons,
+  buildLyftStaffAwaitingQuoteEmbed,
+} from '../utils/lyftFlow.js';
 
 function escapeHtml(text) {
   if (!text) return '';
@@ -123,6 +134,22 @@ async function assertUberEatsCustomer(interaction, client, actionLabel) {
       'Uber Eats customer permission denied',
       ErrorTypes.PERMISSION,
       `Only the customer who opened this ticket can ${actionLabel}.`,
+    );
+  }
+  return context;
+}
+
+async function assertLyftCustomer(interaction, client, actionLabel) {
+  const context = await getTicketPermissionContext({ client, interaction });
+  if (
+    !context.ticketData ||
+    String(context.ticketData.userId) !== String(interaction.user.id) ||
+    context.ticketData.service !== 'lyft'
+  ) {
+    throw createError(
+      'Lyft customer permission denied',
+      ErrorTypes.PERMISSION,
+      `Only the customer who opened this Lyft ticket can ${actionLabel}.`,
     );
   }
   return context;
@@ -673,6 +700,611 @@ const uberEatsAnonymousToggleHandler = {
   },
 };
 
+const createLyftTicketHandler = {
+  name: 'create_lyft_ticket',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+
+      const deferred = await InteractionHelper.safeDefer(interaction, { flags: MessageFlags.Ephemeral });
+      if (!deferred) return;
+
+      const rateLimitKey = `${interaction.user.id}:create_lyft_ticket`;
+      const allowed = await checkRateLimit(rateLimitKey, 3, 60000);
+      if (!allowed) {
+        await replyUserError(interaction, {
+          type: ErrorTypes.RATE_LIMIT,
+          message: 'You are creating tickets too quickly. Please wait a minute and try again.',
+        });
+        return;
+      }
+
+      const config = await getGuildConfig(client, interaction.guildId);
+      const openerRoleId = config.ticketOpenerRoleId;
+      if (openerRoleId && !interaction.member?.roles?.cache?.has(openerRoleId)) {
+        await interaction.editReply({
+          content: `You need the <@&${openerRoleId}> role to open a ticket.`,
+        });
+        return;
+      }
+
+      const maxTicketsPerUser = config.maxTicketsPerUser || 3;
+      const { getUserTicketCount } = await import('../services/ticket.js');
+      const currentTicketCount = await getUserTicketCount(
+        interaction.guildId,
+        interaction.user.id,
+        interaction.guild,
+      );
+
+      if (currentTicketCount >= maxTicketsPerUser) {
+        await interaction.editReply({
+          content: `You have reached the maximum number of open tickets (${maxTicketsPerUser}).\\n\\nPlease close your existing tickets before creating a new one.\\n\\n**Current Tickets:** ${currentTicketCount}/${maxTicketsPerUser}`,
+        });
+        return;
+      }
+
+      const { createTicket } = await import('../services/ticket.js');
+      const { channel } = await createTicket(
+        interaction.guild,
+        interaction.member,
+        config.ticketCategoryId,
+        'Lyft ride services',
+        'none',
+        'lyft',
+      );
+
+      await interaction.editReply({
+        content: '✅ Your private GleeMart Lyft ride ticket has been opened.',
+      });
+    } catch (error) {
+      logger.error('Error creating Lyft ticket:', error);
+      await handleInteractionError(interaction, error, {
+        type: 'button',
+        customId: interaction.customId,
+        handler: 'create_lyft_ticket',
+      });
+    }
+  },
+};
+
+const lyftAgreeHandler = {
+  name: 'lyft_agree',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      const context = await assertLyftCustomer(interaction, client, 'start the ride');
+      await interaction.deferUpdate();
+
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        service: 'lyft',
+        lyftFlow: {
+          ...(context.ticketData.lyftFlow || {}),
+          stage: 'pickup',
+          agreedAt: new Date().toISOString(),
+        },
+      });
+
+      await interaction.message.edit({
+        embeds: [buildLyftPickupStep(interaction.guild)],
+        components: buildLyftPickupButtons(),
+      });
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'button',
+        customId: interaction.customId,
+        handler: 'lyft_agree',
+      });
+    }
+  },
+};
+
+const lyftCloseHandler = {
+  name: 'lyft_close',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await assertLyftCustomer(interaction, client, 'close this ticket');
+      await interaction.deferUpdate();
+
+      const { deleteTicket } = await import('../services/ticket.js');
+      await deleteTicket(interaction.channel, interaction.member);
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'button',
+        customId: interaction.customId,
+        handler: 'lyft_close',
+      });
+    }
+  },
+};
+
+const lyftQuestionHandler = {
+  name: 'lyft_question',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await assertLyftCustomer(interaction, client, 'ask a question');
+      await interaction.reply({
+        content: '❓ **Have a question?** Send your question in this private ticket and a GleeMart team member will help you.',
+        flags: MessageFlags.Ephemeral,
+      });
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'button',
+        customId: interaction.customId,
+        handler: 'lyft_question',
+      });
+    }
+  },
+};
+
+const lyftEnterPickupHandler = {
+  name: 'lyft_enter_pickup',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await assertLyftCustomer(interaction, client, 'enter pickup details');
+
+      const modal = new ModalBuilder()
+        .setCustomId('lyft_pickup_modal')
+        .setTitle('Lyft · Pickup Details');
+
+      const input = new TextInputBuilder()
+        .setCustomId('pickup_address')
+        .setLabel('Full pickup address')
+        .setStyle(TextInputStyle.Paragraph)
+        .setPlaceholder('Street, city, state, ZIP, apartment/unit')
+        .setRequired(true)
+        .setMaxLength(1000);
+
+      modal.addComponents(new ActionRowBuilder().addComponents(input));
+      await interaction.showModal(modal);
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'button',
+        customId: interaction.customId,
+        handler: 'lyft_enter_pickup',
+      });
+    }
+  },
+};
+
+const lyftPickupModalHandler = {
+  name: 'lyft_pickup_modal',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+      const context = await assertLyftCustomer(interaction, client, 'save pickup details');
+      const pickupAddress = interaction.fields.getTextInputValue('pickup_address').trim();
+
+      if (!pickupAddress) {
+        return await replyUserError(interaction, {
+          type: ErrorTypes.VALIDATION,
+          message: 'Please enter your full pickup address.',
+        });
+      }
+
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        service: 'lyft',
+        lyftFlow: {
+          ...(context.ticketData.lyftFlow || {}),
+          stage: 'dropoff',
+          pickupAddress,
+          pickupSubmittedAt: new Date().toISOString(),
+        },
+      });
+
+      await interaction.channel.send({
+        embeds: [buildLyftDropoffStep(interaction.guild, pickupAddress)],
+        components: buildLyftDropoffButtons(),
+      });
+
+      await interaction.editReply({ content: '✅ Pickup details saved. Continue with your drop-off location.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'modal',
+        customId: interaction.customId,
+        handler: 'lyft_pickup_modal',
+      });
+    }
+  },
+};
+
+const lyftEnterDropoffHandler = {
+  name: 'lyft_enter_dropoff',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await assertLyftCustomer(interaction, client, 'enter drop-off details');
+
+      const modal = new ModalBuilder()
+        .setCustomId('lyft_dropoff_modal')
+        .setTitle('Lyft · Drop-off Details');
+
+      const input = new TextInputBuilder()
+        .setCustomId('dropoff_address')
+        .setLabel('Full drop-off address')
+        .setStyle(TextInputStyle.Paragraph)
+        .setPlaceholder('Street, city, state, ZIP, apartment/unit')
+        .setRequired(true)
+        .setMaxLength(1000);
+
+      modal.addComponents(new ActionRowBuilder().addComponents(input));
+      await interaction.showModal(modal);
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'button',
+        customId: interaction.customId,
+        handler: 'lyft_enter_dropoff',
+      });
+    }
+  },
+};
+
+const lyftDropoffModalHandler = {
+  name: 'lyft_dropoff_modal',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+      const context = await assertLyftCustomer(interaction, client, 'save drop-off details');
+      const dropoffAddress = interaction.fields.getTextInputValue('dropoff_address').trim();
+
+      if (!dropoffAddress) {
+        return await replyUserError(interaction, {
+          type: ErrorTypes.VALIDATION,
+          message: 'Please enter your full drop-off address.',
+        });
+      }
+
+      const flow = context.ticketData.lyftFlow || {};
+      if (!flow.pickupAddress) {
+        return await replyUserError(interaction, {
+          type: ErrorTypes.VALIDATION,
+          message: 'Pickup details are missing. Please go back and enter the pickup address first.',
+        });
+      }
+
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        service: 'lyft',
+        lyftFlow: {
+          ...flow,
+          stage: 'ride_details',
+          dropoffAddress,
+          dropoffSubmittedAt: new Date().toISOString(),
+        },
+      });
+
+      const updatedFlow = { ...flow, dropoffAddress };
+      await interaction.channel.send({
+        embeds: [buildLyftRideDetailsStep(interaction.guild, updatedFlow)],
+        components: [
+          buildLyftRideTypeSelect(updatedFlow.rideType),
+          ...buildLyftConfirmButtons(),
+        ],
+      });
+
+      await interaction.editReply({ content: '✅ Drop-off details saved. Select your ride type and confirm your ride.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'modal',
+        customId: interaction.customId,
+        handler: 'lyft_dropoff_modal',
+      });
+    }
+  },
+};
+
+const lyftEditRideDetailsHandler = {
+  name: 'lyft_edit_ride_details',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      const context = await assertLyftCustomer(interaction, client, 'edit ride details');
+      const flow = context.ticketData.lyftFlow || {};
+
+      const modal = new ModalBuilder()
+        .setCustomId('lyft_edit_ride_modal')
+        .setTitle('Lyft · Edit Ride Details');
+
+      const pickupInput = new TextInputBuilder()
+        .setCustomId('pickup_address')
+        .setLabel('Pickup address')
+        .setStyle(TextInputStyle.Paragraph)
+        .setValue(String(flow.pickupAddress || '').slice(0, 1000))
+        .setRequired(true)
+        .setMaxLength(1000);
+
+      const dropoffInput = new TextInputBuilder()
+        .setCustomId('dropoff_address')
+        .setLabel('Drop-off address')
+        .setStyle(TextInputStyle.Paragraph)
+        .setValue(String(flow.dropoffAddress || '').slice(0, 1000))
+        .setRequired(true)
+        .setMaxLength(1000);
+
+      modal.addComponents(
+        new ActionRowBuilder().addComponents(pickupInput),
+        new ActionRowBuilder().addComponents(dropoffInput),
+      );
+
+      await interaction.showModal(modal);
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'button',
+        customId: interaction.customId,
+        handler: 'lyft_edit_ride_details',
+      });
+    }
+  },
+};
+
+const lyftEditRideModalHandler = {
+  name: 'lyft_edit_ride_modal',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+      const context = await assertLyftCustomer(interaction, client, 'save edited ride details');
+      const flow = context.ticketData.lyftFlow || {};
+      const pickupAddress = interaction.fields.getTextInputValue('pickup_address').trim();
+      const dropoffAddress = interaction.fields.getTextInputValue('dropoff_address').trim();
+
+      if (!pickupAddress || !dropoffAddress) {
+        return await replyUserError(interaction, {
+          type: ErrorTypes.VALIDATION,
+          message: 'Both pickup and drop-off addresses are required.',
+        });
+      }
+
+      const updatedFlow = {
+        ...flow,
+        stage: 'ride_details',
+        pickupAddress,
+        dropoffAddress,
+        editedAt: new Date().toISOString(),
+      };
+
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        service: 'lyft',
+        lyftFlow: updatedFlow,
+      });
+
+      await interaction.channel.send({
+        embeds: [buildLyftRideDetailsStep(interaction.guild, updatedFlow)],
+        components: [
+          buildLyftRideTypeSelect(updatedFlow.rideType),
+          ...buildLyftConfirmButtons(),
+        ],
+      });
+
+      await interaction.editReply({ content: '✅ Ride details updated.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'modal',
+        customId: interaction.customId,
+        handler: 'lyft_edit_ride_modal',
+      });
+    }
+  },
+};
+
+const lyftConfirmRideHandler = {
+  name: 'lyft_confirm_ride',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      const context = await assertLyftCustomer(interaction, client, 'confirm the ride');
+      const flow = context.ticketData.lyftFlow || {};
+
+      if (!flow.pickupAddress || !flow.dropoffAddress || !flow.rideType) {
+        await interaction.reply({
+          content: 'Please enter both addresses and select a ride type before confirming.',
+          flags: MessageFlags.Ephemeral,
+        });
+        return;
+      }
+
+      await interaction.deferUpdate();
+
+      const confirmedAt = new Date().toISOString();
+      const updatedFlow = {
+        ...flow,
+        stage: 'staff_quote',
+        confirmedAt,
+        confirmedBy: interaction.user.id,
+      };
+
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        service: 'lyft',
+        lyftFlow: updatedFlow,
+      });
+
+      await logLyftRide({
+        client: interaction.client,
+        guildId: interaction.guildId,
+        event: {
+          type: 'lyft_ride_confirmed',
+          ticketId: interaction.channelId,
+          ticketNumber: context.ticketData.id,
+          userId: interaction.user.id,
+          executorId: interaction.user.id,
+          metadata: {
+            pickupAddress: flow.pickupAddress,
+            dropoffAddress: flow.dropoffAddress,
+            rideType: flow.rideType,
+            confirmedAt,
+          },
+        },
+      });
+
+      await interaction.message.edit({ components: [] });
+      await interaction.channel.send({
+        embeds: [buildLyftStaffAwaitingQuoteEmbed(interaction.guild)],
+      });
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'button',
+        customId: interaction.customId,
+        handler: 'lyft_confirm_ride',
+      });
+    }
+  },
+};
+
+const lyftRideTypeHandler = {
+  name: 'lyft_ride_type',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      const context = await assertLyftCustomer(interaction, client, 'select a ride type');
+      const rideType = interaction.values?.[0];
+
+      if (!['Regular', 'XL', 'Black Truck (Luxury)'].includes(rideType)) {
+        await interaction.reply({
+          content: 'Please select a valid Lyft ride type.',
+          flags: MessageFlags.Ephemeral,
+        });
+        return;
+      }
+
+      await interaction.deferUpdate();
+
+      const flow = context.ticketData.lyftFlow || {};
+      const updatedFlow = {
+        ...flow,
+        stage: 'ride_details',
+        rideType,
+        rideTypeSelectedAt: new Date().toISOString(),
+      };
+
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        service: 'lyft',
+        lyftFlow: updatedFlow,
+      });
+
+      await interaction.message.edit({
+        embeds: [buildLyftRideDetailsStep(interaction.guild, updatedFlow)],
+        components: [
+          buildLyftRideTypeSelect(rideType),
+          ...buildLyftConfirmButtons(),
+        ],
+      });
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'select_menu',
+        customId: interaction.customId,
+        handler: 'lyft_ride_type',
+      });
+    }
+  },
+};
+
+const lyftBackStartHandler = {
+  name: 'lyft_back_start',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      const context = await assertLyftCustomer(interaction, client, 'go back to the start');
+      await interaction.deferUpdate();
+
+      const resetFlow = {
+        stage: 'start',
+        anonymousCheckout: true,
+        resetAt: new Date().toISOString(),
+      };
+
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        service: 'lyft',
+        lyftFlow: resetFlow,
+      });
+
+      const guide = buildLyftInitialGuide(interaction.guild);
+      await interaction.message.edit({
+        embeds: [guide.embed],
+        components: guide.components,
+      });
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'button',
+        customId: interaction.customId,
+        handler: 'lyft_back_start',
+      });
+    }
+  },
+};
+
+const lyftBackPickupHandler = {
+  name: 'lyft_back_pickup',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      const context = await assertLyftCustomer(interaction, client, 'go back to ride details');
+      await interaction.deferUpdate();
+
+      const flow = context.ticketData.lyftFlow || {};
+      if (flow.stage === 'dropoff') {
+        await interaction.message.edit({
+          embeds: [buildLyftPickupStep(interaction.guild)],
+          components: buildLyftPickupButtons(),
+        });
+        return;
+      }
+
+      await interaction.message.edit({
+        embeds: [buildLyftDropoffStep(interaction.guild, flow.pickupAddress || 'Not entered')],
+        components: buildLyftDropoffButtons(),
+      });
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'button',
+        customId: interaction.customId,
+        handler: 'lyft_back_pickup',
+      });
+    }
+  },
+};
+
+const lyftHelpHandler = {
+  name: 'lyft_help',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await assertLyftCustomer(interaction, client, 'view ride help');
+      await interaction.reply({
+        embeds: [
+          buildLyftFlowEmbed(interaction.guild, 'Lyft · Help', [
+            '**Pickup:** Enter the full pickup address.',
+            '**Drop-off:** Enter the full drop-off address.',
+            '**Ride Type:** Choose Regular, XL, or Black Truck (Luxury).',
+            '**Confirm:** Confirm only when all details are correct.',
+            '',
+            'Staff confirms the ride quote before payment and books the ride afterward.',
+          ].join('\n')),
+        ],
+        flags: MessageFlags.Ephemeral,
+      });
+    } catch (error) {
+      await handleInteractionError(interaction, error, {
+        type: 'button',
+        customId: interaction.customId,
+        handler: 'lyft_help',
+      });
+    }
+  },
+};
+
 const claimTicketHandler = {
   name: 'ticket_claim',
   async execute(interaction, client) {
@@ -930,4 +1562,18 @@ export {
   uberEatsStaffRequestScreenshotHandler,
   uberEatsEditOrderDetailsHandler,
   uberEatsEditOrderDetailsModalHandler,
+  createLyftTicketHandler,
+  lyftAgreeHandler,
+  lyftCloseHandler,
+  lyftQuestionHandler,
+  lyftEnterPickupHandler,
+  lyftPickupModalHandler,
+  lyftEnterDropoffHandler,
+  lyftDropoffModalHandler,
+  lyftEditRideDetailsHandler,
+  lyftEditRideModalHandler,
+  lyftConfirmRideHandler,
+  lyftBackStartHandler,
+  lyftBackPickupHandler,
+  lyftHelpHandler,
 };
