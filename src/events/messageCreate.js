@@ -321,7 +321,7 @@ async function handleUberEatsCheckoutFlow(message) {
       });
 
       await message.channel.send({
-        embeds: [buildStaffReviewEmbed(message.guild)],
+        embeds: [buildStaffReviewEmbed(message.guild, imageAttachment.url)],
         components: buildStaffReviewButtons(),
       });
 
