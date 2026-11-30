@@ -7,6 +7,7 @@ import { logEvent, EVENT_TYPES } from '../services/loggingService.js';
 import { getServerCounters, updateCounter } from '../services/serverstatsService.js';
 import { setBirthday as dbSetBirthday } from '../utils/database.js';
 import { logger } from '../utils/logger.js';
+import { getGleeMartVerificationGate } from '../services/gleemart/verificationGate.js';
 
 export default {
   name: Events.GuildMemberAdd,
@@ -19,7 +20,15 @@ export default {
         const config = await getGuildConfig(member.client, guild.id);
         
         const welcomeConfig = await getWelcomeConfig(member.client, guild.id);
-        
+        const verificationGate = await getGleeMartVerificationGate(member.client, guild.id);
+
+        if (verificationGate?.enabled && verificationGate.unverifiedRoleId) {
+            const unverifiedRole = guild.roles.cache.get(verificationGate.unverifiedRoleId);
+            if (unverifiedRole) {
+                await member.roles.add(unverifiedRole, 'New member awaiting GleeMart verification');
+            }
+        }
+
         const welcomeChannelId = welcomeConfig?.channelId;
 
         if (welcomeConfig?.enabled && welcomeChannelId) {
@@ -78,7 +87,7 @@ export default {
             }
         }
         
-        if (welcomeConfig?.roleIds && welcomeConfig.roleIds.length > 0) {
+        if (!verificationGate?.enabled && welcomeConfig?.roleIds && welcomeConfig.roleIds.length > 0) {
             const delay = welcomeConfig.autoRoleDelay || 0;
             const singleRoleId = welcomeConfig.roleIds[0];
             
@@ -100,7 +109,7 @@ export default {
             }
         }
         
-        if (config?.verification?.enabled || config?.verification?.autoVerify?.enabled) {
+        if (!verificationGate?.enabled && (config?.verification?.enabled || config?.verification?.autoVerify?.enabled)) {
             await handleVerification(member, guild, config.verification, member.client);
         }
 
