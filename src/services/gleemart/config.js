@@ -7,7 +7,7 @@ export const PRICING = Object.freeze({
   vipPriceUsd: 20,
 });
 
-export const ROLES = Object.freeze({ vip: 'VIP', booster: 'Boosters' });
+export const ROLES = Object.freeze({ vip: 'VIP', booster: 'Boosters', custy: 'Custy' });
 export const PAYMENT_METHODS = ['Chime', 'Zelle', 'Crypto'];
 export const LYFT_RIDE_TYPES = Object.freeze({
   regular: 'Regular',
