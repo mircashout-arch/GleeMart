@@ -35,7 +35,7 @@ export function infoEmbed() {
 export const panel = () => ({
   embeds: [new EmbedBuilder().setColor(COLOR).setAuthor({ name: 'Lyft', iconURL: LYFT_LOGO_URL }).setTitle('🚕 Book a Lyft').setThumbnail(LYFT_LOGO_URL)
     .setDescription(`${terms()}\n\nPress the button to open a ride ticket.`)],
-  components: [row(btn('lyft_open', 'Open Lyft Ticket', ButtonStyle.Success))],
+  components: [row(btn('lyft_open', 'Open Lyft Ticket', ButtonStyle.Danger))],
 });
 
 const cleanName = (u) => u.username.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'user';
