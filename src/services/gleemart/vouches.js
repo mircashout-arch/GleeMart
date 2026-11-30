@@ -102,6 +102,7 @@ export async function skipProof(client, guild, channelId, userId) {
 }
 
 export async function handleProofMessage(message, client) {
+  if (!message.channel.name?.startsWith('lyft-')) return false;
   const state = await getState(client, message.guild.id);
   const ticket = state.lyftTickets[message.channel.id];
   if (!ticket || ticket.userId !== message.author.id || ticket.status !== 'awaiting_proof') return false;
