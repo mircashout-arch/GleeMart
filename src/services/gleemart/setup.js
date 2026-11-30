@@ -296,6 +296,63 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
     report.skipped.push('ℹ️・uber eats info (existing Uber Eats ticket channel was not found)');
   }
 
+  // Restrict the existing Uber Eats group-links channel by Staff role hierarchy.
+  // Staff can view/read only; every non-managed role above Staff can also send messages.
+  // Roles below Staff (including @everyone/Custy) cannot see the channel.
+  const uberEatsGroupLink = guild.channels.cache.find((ch) => {
+    const name = norm(ch.name);
+    return ch.type === ChannelType.GuildText
+      && name.includes('uber')
+      && name.includes('eats')
+      && name.includes('group')
+      && !name.includes('log');
+  });
+
+  if (uberEatsGroupLink) {
+    const higherRoles = guild.roles.cache.filter((role) =>
+      !role.managed
+      && role.id !== guild.id
+      && role.position > resolvedStaffRole.position
+    );
+
+    await uberEatsGroupLink.permissionOverwrites.edit(everyone, {
+      ViewChannel: false,
+      SendMessages: false,
+      ReadMessageHistory: false,
+    });
+
+    await uberEatsGroupLink.permissionOverwrites.edit(client.user.id, {
+      ViewChannel: true,
+      SendMessages: true,
+      ReadMessageHistory: true,
+      ManageChannels: true,
+    });
+
+    await uberEatsGroupLink.permissionOverwrites.edit(resolvedStaffRole, {
+      ViewChannel: true,
+      SendMessages: false,
+      ReadMessageHistory: true,
+      SendMessagesInThreads: false,
+      CreatePublicThreads: false,
+      CreatePrivateThreads: false,
+    });
+
+    for (const role of higherRoles.values()) {
+      await uberEatsGroupLink.permissionOverwrites.edit(role, {
+        ViewChannel: true,
+        SendMessages: true,
+        ReadMessageHistory: true,
+        SendMessagesInThreads: true,
+        CreatePublicThreads: true,
+        CreatePrivateThreads: true,
+      });
+    }
+
+    report.reused.push(uberEatsGroupLink.name + ' (Staff hierarchy permissions)');
+  } else {
+    report.skipped.push('Uber Eats group-links permissions (existing group-links channel was not found)');
+  }
+
   const vip = await getRole(guild, 'VIP', { create: true });
   const boosters = await getRole(guild, 'Boosters', { create: true });
 
