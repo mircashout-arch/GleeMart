@@ -5,7 +5,7 @@ const cents = (n) => Math.round(n * 100) / 100;
 /**
  * Quote a ride/order amount (the pre-discount total).
  * - Minimum is enforced per service; there is NO maximum.
- * - VIP: 70% OFF on both services (replaces the regular discount, does not stack).
+ * - VIP: 60% OFF on both services (replaces the regular discount, does not stack).
  * - Boosters: +$40 allowance counted toward the minimum-amount eligibility check.
  *   It is not a discount and never creates or implies a maximum.
  */
