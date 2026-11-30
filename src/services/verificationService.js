@@ -9,6 +9,8 @@ import { insertVerificationAudit } from '../utils/database.js';
 import { ensureTypedServiceError } from '../utils/serviceErrorBoundary.js';
 import { getGleeMartVerificationGate } from './gleemart/verificationGate.js';
 
+const TICKET_OPENER_ROLE_ID = '1576393151680225290';
+
 const verificationCooldowns = new Map();
 const attemptTracker = new Map();
 
@@ -80,7 +82,16 @@ export async function verifyUser(client, guildId, userId, options = {}) {
             );
         }
 
+        const verificationGate = await getGleeMartVerificationGate(client, guildId);
+
         if (member.roles.cache.has(verifiedRole.id)) {
+            if (verificationGate?.unverifiedRoleId && member.roles.cache.has(verificationGate.unverifiedRoleId)) {
+                await member.roles.remove(verificationGate.unverifiedRoleId, 'Remove stale Unverified role from an already-verified member')
+                    .catch(error => logger.error('Could not remove stale Unverified role from already-verified member', {
+                        guildId, userId, roleId: verificationGate.unverifiedRoleId, error: error.message
+                    }));
+            }
+            await ensureGleeMartTicketAccess(guild, member, guildConfig);
             return {
                 status: 'already_verified',
                 userId,
@@ -94,10 +105,15 @@ export async function verifyUser(client, guildId, userId, options = {}) {
 
         await member.roles.add(verifiedRole.id, `User verified (${source})`);
 
-        const verificationGate = await getGleeMartVerificationGate(client, guildId);
         if (verificationGate?.unverifiedRoleId && member.roles.cache.has(verificationGate.unverifiedRoleId)) {
-            await member.roles.remove(verificationGate.unverifiedRoleId, 'GleeMart verification completed');
+            await member.roles.remove(verificationGate.unverifiedRoleId, 'GleeMart verification completed')
+                .catch(error => logger.error('Verified member received Verified role but Unverified role removal failed', {
+                    guildId, userId, roleId: verificationGate.unverifiedRoleId, error: error.message
+                }));
         }
+
+        // Ticket access is a separate onboarding step: failures here must never undo verification.
+        await ensureGleeMartTicketAccess(guild, member, guildConfig);
 
         logVerificationAction(client, guildId, userId, 'verified', {
             source,
@@ -138,6 +154,66 @@ export async function verifyUser(client, guildId, userId, options = {}) {
             errorCode: typedError.context?.errorCode
         });
         throw typedError;
+    }
+}
+
+
+async function ensureGleeMartTicketAccess(guild, member, guildConfig) {
+    let ticketRole;
+    try {
+        ticketRole = guild.roles.cache.get(TICKET_OPENER_ROLE_ID)
+            || await guild.roles.fetch(TICKET_OPENER_ROLE_ID).catch(() => null);
+        if (!ticketRole) {
+            logger.error('GleeMart Uber Eats ticket-access role does not exist', {
+                guildId: guild.id, userId: member.id, roleId: TICKET_OPENER_ROLE_ID
+            });
+        } else {
+            const botMember = guild.members.me || await guild.members.fetchMe().catch(() => null);
+            if (!botMember?.permissions.has(PermissionFlagsBits.ManageRoles)
+                || ticketRole.managed
+                || ticketRole.position >= botMember.roles.highest.position) {
+                logger.error('Cannot assign GleeMart Uber Eats ticket-access role: bot permission or role hierarchy issue', {
+                    guildId: guild.id, userId: member.id, roleId: ticketRole.id,
+                    botHasManageRoles: Boolean(botMember?.permissions.has(PermissionFlagsBits.ManageRoles)),
+                    rolePosition: ticketRole.position,
+                    botHighestRolePosition: botMember?.roles.highest?.position ?? null
+                });
+            } else if (!member.roles.cache.has(ticketRole.id)) {
+                await member.roles.add(ticketRole, 'Verified member: grant Uber Eats ticket access');
+                logger.info('Assigned GleeMart Uber Eats ticket-access role after verification', {
+                    guildId: guild.id, userId: member.id, roleId: ticketRole.id
+                });
+            }
+        }
+    } catch (error) {
+        logger.error('Failed to assign GleeMart Uber Eats ticket-access role; verification remains successful', {
+            guildId: guild.id, userId: member.id, roleId: TICKET_OPENER_ROLE_ID, error: error.message
+        });
+    }
+
+    if (!ticketRole || !guildConfig?.ticketPanelChannelId) return;
+    try {
+        const panelChannel = guild.channels.cache.get(guildConfig.ticketPanelChannelId)
+            || await guild.channels.fetch(guildConfig.ticketPanelChannelId).catch(() => null);
+        if (!panelChannel?.isTextBased?.() || !panelChannel.permissionOverwrites?.edit) {
+            logger.warn('Uber Eats ticket panel channel is missing or not a text channel; role visibility was not changed', {
+                guildId: guild.id, channelId: guildConfig.ticketPanelChannelId, roleId: ticketRole.id
+            });
+            return;
+        }
+
+        await panelChannel.permissionOverwrites.edit(ticketRole, {
+            ViewChannel: true,
+            ReadMessageHistory: true
+        }, 'Allow verified Uber Eats ticket openers to view the ticket panel');
+        logger.info('Ensured Uber Eats ticket panel visibility for ticket-access role', {
+            guildId: guild.id, channelId: panelChannel.id, roleId: ticketRole.id
+        });
+    } catch (error) {
+        logger.error('Could not grant Uber Eats ticket panel visibility to ticket-access role', {
+            guildId: guild.id, channelId: guildConfig.ticketPanelChannelId,
+            roleId: ticketRole.id, error: error.message
+        });
     }
 }
 
