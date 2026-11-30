@@ -242,23 +242,39 @@ function splitMessages(text, limit = 1900) {
 
 export async function postGleeMartAnnouncement(client, guild) {
   const state = await getState(client, guild.id);
-  if (state.announcementMessageIds?.length) {
-    return { alreadyPosted: true, count: state.announcementMessageIds.length };
-  }
-
   const channel = await getGmChannel(client, guild, 'announcements');
   if (!channel?.isTextBased() || !channel.send) {
     throw new Error('The saved GleeMart announcements channel is unavailable. Run /gleemart setup first.');
   }
 
+  const chunks = splitMessages(ANNOUNCEMENT);
+  const previousIds = state.announcementMessageIds ?? [];
   const messages = [];
-  for (const content of splitMessages(ANNOUNCEMENT)) {
-    messages.push(await channel.send({ content, allowedMentions: { parse: [] } }));
+
+  // Refresh the announcement in place when it has already been posted.
+  for (let i = 0; i < chunks.length; i += 1) {
+    const existing = previousIds[i]
+      ? await channel.messages.fetch(previousIds[i]).catch(() => null)
+      : null;
+    const payload = { content: chunks[i], allowedMentions: { parse: [] } };
+    messages.push(existing
+      ? await existing.edit(payload)
+      : await channel.send(payload));
+  }
+
+  // Remove any obsolete trailing parts if the refreshed announcement is shorter.
+  for (const obsoleteId of previousIds.slice(chunks.length)) {
+    const obsolete = await channel.messages.fetch(obsoleteId).catch(() => null);
+    if (obsolete) await obsolete.delete();
   }
 
   await updateState(client, guild.id, (s) => {
     s.announcementMessageIds = messages.map((message) => message.id);
   });
 
-  return { alreadyPosted: false, count: messages.length };
+  return {
+    alreadyPosted: previousIds.length > 0,
+    updated: previousIds.length > 0,
+    count: messages.length,
+  };
 }
