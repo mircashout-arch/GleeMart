@@ -1,8 +1,8 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { LAYOUT, STATUS } from './config.js';
 import { getRole, protectedIds } from './common.js';
-import { updateState } from './state.js';
-import { infoEmbed } from './lyft.js';
+import { getState, updateState } from './state.js';
+import { infoEmbed, ticketTermsEmbed } from './lyft.js';
 
 const norm = (s) => s.toLowerCase();
 const compact = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -246,6 +246,37 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
     report.reused.push('🚕・lyft-info (Lyft branding refreshed)');
   } else {
     report.skipped.push('🚕・lyft-info branding (channel not found)');
+  }
+
+  // Refresh existing Lyft ticket opening messages so the small Lyft icon and
+  // large Lyft logo are applied to tickets that were created before the branding update.
+  // This edits only the initial terms message and does not alter ticket permissions,
+  // channel names, buttons, or any other messages.
+  const lyftState = await getState(client, guild.id);
+  let lyftTicketsRefreshed = 0;
+
+  for (const channelId of Object.keys(lyftState.lyftTickets || {})) {
+    const lyftTicketChannel = guild.channels.cache.get(channelId);
+    if (!lyftTicketChannel || lyftTicketChannel.type !== ChannelType.GuildText) continue;
+
+    const messages = await lyftTicketChannel.messages.fetch({ limit: 50 }).catch(() => null);
+    if (!messages) continue;
+
+    const termsMessage = messages.find((m) =>
+      m.author?.id === client.user.id
+      && m.embeds?.[0]?.title === '🚕 Lyft Ride — Terms'
+    );
+
+    if (termsMessage) {
+      await termsMessage.edit({ embeds: [ticketTermsEmbed()] });
+      lyftTicketsRefreshed += 1;
+    }
+  }
+
+  if (lyftTicketsRefreshed > 0) {
+    report.reused.push(`🚕・lyft tickets (${lyftTicketsRefreshed} ticket message(s) branded)`);
+  } else {
+    report.skipped.push('🚕・lyft tickets branding (no existing ticket terms messages found)');
   }
 
   // Add only the Uber Eats info channel next to the existing Uber Eats ticket.
