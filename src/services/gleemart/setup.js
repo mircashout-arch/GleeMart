@@ -253,6 +253,11 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
       });
 
       found[def.id] = ch.id;
+
+      if (def.type === 'voice' && def.id === 'status') {
+        await joinStatusVoiceChannel(client, guild, ch);
+      }
+
       report.created.push(def.name);
     }
   }
