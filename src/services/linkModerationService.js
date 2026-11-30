@@ -21,9 +21,9 @@ function isAllowedGifUrl(candidate) {
     const url = new URL(/^https?:\/\//i.test(candidate) ? candidate : `https://${candidate.replace(/^www\./i, 'www.')}`);
     const host = url.hostname.toLowerCase();
     if (GIF_HOSTS.has(host)) {
-      if (/\\.gif$/i.test(url.pathname)) return true;
-      if ((host === 'tenor.com' || host === 'www.tenor.com') && /\\/view\\/[^/]+/i.test(url.pathname)) return true;
-      if ((host === 'giphy.com' || host === 'www.giphy.com') && /\\/gifs\\/[^/]+/i.test(url.pathname)) return true;
+      if (/\.gif$/i.test(url.pathname)) return true;
+      if ((host === 'tenor.com' || host === 'www.tenor.com') && /\/view\/[^/]+/i.test(url.pathname)) return true;
+      if ((host === 'giphy.com' || host === 'www.giphy.com') && /\/gifs\/[^/]+/i.test(url.pathname)) return true;
       return false;
     }
     if (host === 'cdn.discordapp.com' || host === 'media.discordapp.net') {
