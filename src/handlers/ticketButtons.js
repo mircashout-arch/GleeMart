@@ -171,10 +171,18 @@ const createTicketHandler = {
       }
 
       const { createTicket } = await import('../services/ticket.js');
+
+      // Uber Eats tickets must always be created inside the existing Uber Eats category.
+      // Do not change the existing Uber Eats ticket channel, panel, log, or group-link channel.
+      const uberEatsCategory = interaction.guild.channels.cache.find((channel) =>
+        channel.type === 4 && channel.name.toLowerCase() === '🍔 uber eats'
+      );
+      const uberEatsCategoryId = uberEatsCategory?.id || config.ticketCategoryId;
+
       await createTicket(
         interaction.guild,
         interaction.member,
-        config.ticketCategoryId,
+        uberEatsCategoryId,
         'Uber Eats delivery order',
       );
 
