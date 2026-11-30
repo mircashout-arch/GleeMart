@@ -223,6 +223,71 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
     }
   }
 
+  // Restrict the existing Uber Eats group-links channel:
+  // - @everyone/Custy: cannot view
+  // - Staff: can view/read, but cannot send
+  // - Roles above Staff: can view/read/send
+  // - Bot: full access
+  const uberGroupLinks = guild.channels.cache.find((ch) => {
+    const name = norm(ch.name);
+    return ch.type === ChannelType.GuildText
+      && name.includes('uber')
+      && name.includes('eats')
+      && name.includes('group')
+      && !name.includes('log');
+  });
+
+  if (uberGroupLinks) {
+    const higherRoles = guild.roles.cache.filter((role) =>
+      !role.managed
+      && role.id !== guild.id
+      && role.position > resolvedStaffRole.position
+    );
+
+    await uberGroupLinks.permissionOverwrites.edit(everyone, {
+      ViewChannel: false,
+      SendMessages: false,
+      ReadMessageHistory: false,
+    });
+
+    await uberGroupLinks.permissionOverwrites.edit(custyRole, {
+      ViewChannel: false,
+      SendMessages: false,
+      ReadMessageHistory: false,
+    });
+
+    await uberGroupLinks.permissionOverwrites.edit(resolvedStaffRole, {
+      ViewChannel: true,
+      ReadMessageHistory: true,
+      SendMessages: false,
+      SendMessagesInThreads: false,
+      CreatePublicThreads: false,
+      CreatePrivateThreads: false,
+    });
+
+    await uberGroupLinks.permissionOverwrites.edit(client.user.id, {
+      ViewChannel: true,
+      ReadMessageHistory: true,
+      SendMessages: true,
+      ManageChannels: true,
+    });
+
+    for (const role of higherRoles.values()) {
+      await uberGroupLinks.permissionOverwrites.edit(role, {
+        ViewChannel: true,
+        ReadMessageHistory: true,
+        SendMessages: true,
+        SendMessagesInThreads: true,
+        CreatePublicThreads: true,
+        CreatePrivateThreads: true,
+      });
+    }
+
+    report.reused.push('existing Uber Eats group-links channel (restricted)');
+  } else {
+    report.skipped.push('existing Uber Eats group-links channel (not found)');
+  }
+
   // Add only the Uber Eats info channel next to the existing Uber Eats ticket.
   // The existing Uber Eats ticket/log/group-link channels are never moved, renamed,
   // re-permissioned, or otherwise modified.
