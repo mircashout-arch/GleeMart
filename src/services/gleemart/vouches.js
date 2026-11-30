@@ -12,7 +12,7 @@ export function completionMessage() {
       new EmbedBuilder()
         .setColor('#57F287')
         .setTitle('✅ Order Complete')
-        .setDescription('Your Lyft ride has been booked. Thank you for ordering with GleeMart!\\n\\nPlease leave a quick vouch below. If you have proof, upload the image in this ticket after submitting your vouch and GleeMart will automatically post it in **📸・proof**.')
+        .setDescription('Your Lyft ride has been booked. Thank you for ordering with GleeMart!\n\nPlease leave a quick vouch below. If you have proof, upload the image in this ticket after submitting your vouch and GleeMart will automatically post it in **📸・proof**.')
     ],
     components: [row(btn('vouch_request', '⭐ Leave Vouch', ButtonStyle.Success))]
   };
@@ -113,7 +113,7 @@ export async function handleProofMessage(message, client) {
   if (!proofChannel?.isTextBased()) return false;
 
   await proofChannel.send({
-    content: '📸 **Lyft Proof** — <@' + message.author.id + '>\\nVouch: <#' + message.channel.id + '>',
+    content: '📸 **Lyft Proof** — <@' + message.author.id + '>\nVouch: <#' + message.channel.id + '>',
     files: attachments.map((a) => a.url),
     allowedMentions: { parse: [] },
   });
