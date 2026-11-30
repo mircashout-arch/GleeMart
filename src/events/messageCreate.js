@@ -13,6 +13,7 @@ import { getCommandPrefix, getBotMessage, isBotOwner, isCommandCategoryEnabled, 
 import { enforceAbuseProtection, formatCooldownDuration } from '../utils/abuseProtection.js';
 import { createEmbed } from '../utils/embeds.js';
 import { getTicketData, saveTicketData } from '../utils/database.js';
+import { handleProofMessage } from '../services/gleemart/vouches.js';
 import { isCommandEnabled } from '../services/commandAccessService.js';
 import {
   buildUberEatsFlowEmbed,
@@ -43,6 +44,9 @@ export default {
 
       const uberEatsFlowProcessed = await handleUberEatsCheckoutFlow(message);
       if (uberEatsFlowProcessed) return;
+
+      const gleeMartProofProcessed = await handleProofMessage(message, client);
+      if (gleeMartProofProcessed) return;
 
       const countingProcessed = await handleCountingGame(message, client);
       if (countingProcessed) {
