@@ -3,6 +3,7 @@ import { getState, updateState } from '../../../services/gleemart/state.js';
 import { isStaff, gmLog } from '../../../services/gleemart/common.js';
 import { LYFT_RIDE_TYPES } from '../../../services/gleemart/config.js';
 import * as lyft from '../../../services/gleemart/lyft.js';
+import { completionMessage, vouchModal, skipProof } from '../../../services/gleemart/vouches.js';
 import { createVipRequest, confirmVipPayment, declineVipRequest, requestButtons, isActiveVip } from '../../../services/gleemart/vip.js';
 
 const E = MessageFlags.Ephemeral;
@@ -56,8 +57,13 @@ const lyftTotal = { name: 'lyft_total', async execute(i, client) {
 
 const lyftBooked = { name: 'lyft_booked', async execute(i, client) {
   const c = await ticketCtx(i, client, { staff: true }); if (!c) return;
-  await updateState(client, i.guildId, (s) => { s.lyftTickets[i.channelId].status = 'booked'; });
+  if (['awaiting_vouch', 'awaiting_proof', 'completed'].includes(c.t.status)) return deny(i, 'This Lyft order has already been marked booked.');
+  await updateState(client, i.guildId, (s) => {
+    s.lyftTickets[i.channelId].status = 'awaiting_vouch';
+    s.lyftTickets[i.channelId].bookedAt = new Date().toISOString();
+  });
   await i.reply({ content: `Ride booked by <@${i.user.id}>.`, allowedMentions: { parse: [] } });
+  await i.channel.send({ content: `<@${c.t.userId}>`, allowedMentions: { users: [c.t.userId] }, ...completionMessage() });
   await gmLog(client, i.guild, 'lyftLogs', { content: `Lyft ride booked in <#${i.channelId}> by <@${i.user.id}>`, allowedMentions: { parse: [] } });
 } };
 
@@ -68,6 +74,20 @@ const lyftClose = { name: 'lyft_close', async execute(i, client) {
   await i.reply('Closing this ticket in 5 seconds.');
   await gmLog(client, i.guild, 'lyftLogs', { content: `Lyft ticket ${i.channel.name} closed by <@${i.user.id}> (status: ${c.t.status})`, allowedMentions: { parse: [] } });
   setTimeout(() => i.channel.delete('Lyft ticket closed').catch(() => null), 5000);
+} };
+
+
+const vouchRequest = { name: 'vouch_request', async execute(i, client) {
+  const c = await ticketCtx(i, client, { owner: true }); if (!c) return;
+  if (c.t.status !== 'awaiting_vouch') return deny(i, 'Your vouch has already been submitted or this order is not ready for a vouch.');
+  await i.showModal(vouchModal());
+} };
+
+const vouchSkipProof = { name: 'vouch_skip_proof', async execute(i, client) {
+  const c = await ticketCtx(i, client, { owner: true }); if (!c) return;
+  const r = await skipProof(client, i.guild, i.channelId, i.user.id);
+  if (r.kind !== 'completed') return deny(i, 'Proof is not pending for this order.');
+  await i.update({ content: '✅ Order complete. Thank you for your vouch!', embeds: [], components: [] });
 } };
 
 const vipRequest = { name: 'vip_request', async execute(i, client) {
@@ -100,4 +120,4 @@ const vipDecline = { name: 'vip_decline', async execute(i, client, [id]) {
   await i.update({ components: [requestButtons(id, true)] });
 } };
 
-export default [lyftOpen, lyftAgree, lyftType, lyftConfirm, lyftTotal, lyftBooked, lyftClose, vipRequest, vipConfirm, vipDecline];
+export default [lyftOpen, lyftAgree, lyftType, lyftConfirm, lyftTotal, lyftBooked, lyftClose, vouchRequest, vouchSkipProof, vipRequest, vipConfirm, vipDecline];
