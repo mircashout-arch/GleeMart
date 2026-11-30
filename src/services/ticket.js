@@ -42,7 +42,7 @@ function buildUberEatsDeliveryGuideMessage(guild) {
     .setTitle('Delivery Checkout — Guided Order')
     .setDescription(
       [
-        `${uberEatsLogo} **60% OFF Uber Eats — Delivery Only**`,
+        `${uberEatsLogo} **50% OFF Uber Eats — Delivery Only**`,
         '',
         '**Minimum order: $30**',
         '',
@@ -54,11 +54,11 @@ function buildUberEatsDeliveryGuideMessage(guild) {
         'Open the group-order link and select **Unlock Your Group Order**. Return to this ticket and press **I Unlocked My Group Order**.',
         '',
         '**Step 3 — Send your checkout screenshot**',
-        'After unlocking, continue to checkout and send a **clear screenshot showing the final Total, fees, and taxes**. GleeMart will read the total automatically and calculate your **60% OFF** price.',
+        'After unlocking, continue to checkout and send a **clear screenshot showing the final Total, fees, and taxes**. GleeMart will read the total automatically and calculate your **50% OFF** price.',
         '',
         '**Step 4 — GleeMart handles the next part**',
         'Staff will review the checkout total, verify the cart details, and provide payment instructions through Chime, Zelle, or Crypto.',
-        '**60% OFF before rounding** • **Delivery only** • **Minimum $30**',
+        '**50% OFF before rounding** • **Delivery only** • **Minimum $30**',
       ].join('\\n')
     )
     .setColor('#00D084')
@@ -250,7 +250,7 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
     const embed = createEmbed({
       title: isUberEatsTicket ? 'GleeMart — Uber Eats Delivery Order' : `Ticket #${ticketNumber}`,
       description: isUberEatsTicket
-        ? `${member.toString()}, welcome to GleeMart. Your Uber Eats delivery order is ready to begin.\\n\\n**Minimum order:** $30\\n**Discount:** 60% OFF\\n**Payment:** Chime • Zelle • Crypto`
+        ? `${member.toString()}, welcome to GleeMart. Your Uber Eats delivery order is ready to begin.\\n\\n**Minimum order:** $30\\n**Discount:** 50% OFF\\n**Payment:** Chime • Zelle • Crypto`
         : `${member.toString()}, thanks for creating a ticket!\\n\\n**Reason:** ${reason}\\n**Priority:** ${priorityInfo.emoji} ${priorityInfo.label}`,
       color: isUberEatsTicket ? '#00D084' : priorityInfo.color,
       fields: [
