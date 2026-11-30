@@ -106,6 +106,107 @@ export async function logUberEatsGroupLink({ client, guildId, event }) {
   }
 }
 
+async function getOrCreateLyftLogChannel(client, guild, config) {
+  const configuredId = config.lyftLogChannelId;
+  if (configuredId) {
+    const configuredChannel =
+      guild.channels.cache.get(configuredId) ||
+      await guild.channels.fetch(configuredId).catch(() => null);
+    if (configuredChannel) return configuredChannel;
+  }
+
+  const existing = guild.channels.cache.find(
+    channel => channel.type === ChannelType.GuildText && channel.name === 'lyft-logs'
+  );
+  if (existing) {
+    await updateGuildConfig(client, guild.id, { lyftLogChannelId: existing.id }).catch(() => {});
+    return existing;
+  }
+
+  const staffRoleId = config.ticketStaffRoleId || null;
+  const adminRoleId = config.adminRole || config.adminRoleId || null;
+  const permissionOverwrites = [
+    { id: guild.id, deny: ['ViewChannel'] },
+    ...(guild.members.me ? [{
+      id: guild.members.me.id,
+      allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory', 'EmbedLinks', 'ManageChannels'],
+    }] : []),
+  ];
+
+  for (const roleId of [staffRoleId, adminRoleId]) {
+    if (roleId && !permissionOverwrites.some(overwrite => overwrite.id === roleId)) {
+      permissionOverwrites.push({
+        id: roleId,
+        allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory', 'EmbedLinks'],
+      });
+    }
+  }
+
+  const logsCategory = guild.channels.cache.find(
+    channel => channel.type === ChannelType.GuildCategory && channel.name.toLowerCase().includes('log')
+  );
+
+  const created = await guild.channels.create({
+    name: 'lyft-logs',
+    type: ChannelType.GuildText,
+    topic: 'GleeMart Lyft ride requests — staff/admin only.',
+    parent: logsCategory?.id,
+    permissionOverwrites,
+  });
+
+  await updateGuildConfig(client, guild.id, { lyftLogChannelId: created.id }).catch(() => {});
+  return created;
+}
+
+export async function logLyftRide({ client, guildId, event }) {
+  try {
+    const guild =
+      client.guilds.cache.get(guildId) ||
+      await client.guilds.fetch(guildId).catch(() => null);
+    if (!guild) return;
+
+    const config = await getGuildConfig(client, guildId);
+    const channel = await getOrCreateLyftLogChannel(client, guild, config);
+    if (!channel) return;
+
+    const permissions = channel.permissionsFor(guild.members.me);
+    if (!permissions?.has(['SendMessages', 'EmbedLinks'])) {
+      logger.warn(`Missing permissions in Lyft log channel: ${channel.id}`);
+      return;
+    }
+
+    const ticketNumber = event.ticketNumber || event.ticketId || 'Unknown';
+    const ticketRef = event.ticketId ? `<#${event.ticketId}>` : 'Unknown';
+    const userMention = event.userId ? `<@${event.userId}>` : 'Unknown';
+    const pickup = String(event.metadata?.pickupAddress || '').slice(0, 1000);
+    const dropoff = String(event.metadata?.dropoffAddress || '').slice(0, 1000);
+    const rideType = String(event.metadata?.rideType || 'Not selected').slice(0, 100);
+
+    const embed = buildStandardLogEmbed({
+      color: 0xFF00BF,
+      title: '🚕 Lyft Ride Request',
+      inlineFields: [
+        { name: 'Ticket', value: `#${ticketNumber}`, inline: true },
+        { name: 'Customer', value: userMention, inline: true },
+        { name: 'Ride Type', value: rideType, inline: true },
+        { name: 'Discount', value: '55% OFF', inline: true },
+      ],
+      fields: [
+        { name: 'Pickup', value: pickup || 'Not provided', inline: false },
+        { name: 'Drop-off', value: dropoff || 'Not provided', inline: false },
+        { name: 'Private Ticket', value: ticketRef, inline: false },
+        { name: 'Accepted Payment Methods', value: 'Chime • Zelle • Crypto', inline: false },
+      ],
+      author: await resolveUserAuthor(guild.client, event.userId),
+      footer: { text: 'GleeMart • Lyft Ride Logs' },
+    });
+
+    await channel.send({ embeds: [embed] });
+  } catch (error) {
+    logger.error('Error logging Lyft ride:', error);
+  }
+}
+
 export async function logTicketEvent({ client, guildId, event }) {
   try {
     const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(() => null);

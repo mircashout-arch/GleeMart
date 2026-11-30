@@ -1,4 +1,5 @@
 import createTicketHandler, {
+  createLyftTicketHandler,
   closeTicketHandler,
   claimTicketHandler,
   priorityTicketHandler,
@@ -23,10 +24,21 @@ import createTicketHandler, {
   uberEatsStaffRequestScreenshotHandler,
   uberEatsEditOrderDetailsHandler,
   uberEatsEditOrderDetailsModalHandler,
+  lyftAgreeHandler,
+  lyftCloseHandler,
+  lyftQuestionHandler,
+  lyftEnterPickupHandler,
+  lyftEnterDropoffHandler,
+  lyftEditRideDetailsHandler,
+  lyftConfirmRideHandler,
+  lyftBackStartHandler,
+  lyftBackPickupHandler,
+  lyftHelpHandler,
 } from '../../../handlers/ticketButtons.js';
 
 export default [
   createTicketHandler,
+  createLyftTicketHandler,
   closeTicketHandler,
   claimTicketHandler,
   priorityTicketHandler,
@@ -51,4 +63,14 @@ export default [
   uberEatsStaffRequestScreenshotHandler,
   uberEatsEditOrderDetailsHandler,
   uberEatsEditOrderDetailsModalHandler,
+  lyftAgreeHandler,
+  lyftCloseHandler,
+  lyftQuestionHandler,
+  lyftEnterPickupHandler,
+  lyftEnterDropoffHandler,
+  lyftEditRideDetailsHandler,
+  lyftConfirmRideHandler,
+  lyftBackStartHandler,
+  lyftBackPickupHandler,
+  lyftHelpHandler,
 ];
