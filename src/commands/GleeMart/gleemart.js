@@ -2,6 +2,7 @@ import { EmbedBuilder, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, A
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { setupLayout } from '../../services/gleemart/setup.js';
 import { setServiceStatus } from '../../services/gleemart/status.js';
+import { postGleeMartAnnouncement } from '../../services/gleemart/announcement.js';
 import { syncAllBoosters } from '../../services/gleemart/boosters.js';
 import { createVipRequest } from '../../services/gleemart/vip.js';
 import { quote } from '../../services/gleemart/pricing.js';
@@ -44,6 +45,7 @@ export default {
     .addSubcommand((s) => s.setName('setup').setDescription('Create the GleeMart channels/roles (never touches Uber Eats).')
       .addRoleOption((o) => o.setName('staff_role').setDescription('Role that can see staff channels and Lyft tickets')))
     .addSubcommand((s) => s.setName('panels').setDescription('Post the Lyft, pricing, VIP and Boosters panels.'))
+    .addSubcommand((s) => s.setName('announcement').setDescription('Post the full GleeMart introduction in announcements (one time).'))
     .addSubcommand((s) => s.setName('status').setDescription('Set the service status voice channel.')
       .addStringOption((o) => o.setName('state').setDescription('Status').setRequired(true)
         .addChoices(...Object.values(STATUS).map((v) => ({ name: v.name, value: v.key })))))
@@ -67,6 +69,12 @@ export default {
         return reply(`Created: ${r.created.join(', ') || 'nothing'}\nReused: ${r.reused.length}\nSkipped: ${r.skipped.join('; ') || 'none'}\nUber Eats channels were not touched.`);
       }
       if (sub === 'panels') return reply(`Posted: ${(await postPanels(client, interaction.guild)).join(', ') || 'nothing (run /gleemart setup first)'}`);
+      if (sub === 'announcement') {
+        const result = await postGleeMartAnnouncement(client, interaction.guild);
+        return reply(result.alreadyPosted
+          ? `The GleeMart announcement was already posted (${result.count} messages). No duplicate was sent.`
+          : `Posted the full GleeMart announcement in #announcements (${result.count} messages).`);
+      }
       if (sub === 'status') return reply(`Status set to ${(await setServiceStatus(client, interaction.guild, interaction.options.getString('state'))).name}`);
       if (sub === 'vip-request') { await createVipRequest(client, interaction.guild, interaction.options.getUser('user').id, { requestedBy: interaction.user.tag }); return reply('Request posted in vip-payments.'); }
       if (sub === 'quote') {
