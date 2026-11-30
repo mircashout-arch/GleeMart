@@ -53,7 +53,10 @@ function memberMayPostLinks(member, staffBoundary) {
 }
 
 export async function enforceLinkPolicy(message, client) {
-  if (!message?.guild || message.author?.bot || !message.member) return false;
+  if (!message?.guild || message.author?.bot) return false;
+
+  const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
+  if (!member) return false;
 
   const staffBoundary = getStaffBoundary(message.guild);
   if (staffBoundary === null) {
@@ -63,7 +66,7 @@ export async function enforceLinkPolicy(message, client) {
     return false;
   }
 
-  if (memberMayPostLinks(message.member, staffBoundary)) return false;
+  if (memberMayPostLinks(member, staffBoundary)) return false;
 
   const blockedLinks = findNonGifLinks(message.content || '');
   if (!blockedLinks.length) return false;
