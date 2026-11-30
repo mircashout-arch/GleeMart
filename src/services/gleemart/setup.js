@@ -38,10 +38,17 @@ function findUberChannel(guild, config, kind) {
     : entries.find(([key]) => /group.*link|link.*group/i.test(key));
   if (wanted) return guild.channels.cache.get(wanted[1]) || null;
 
-  const names = kind === 'ticket'
-    ? ['uber-eats', 'uber eats', '🍔・uber-eats']
-    : ['uber-eats-group-link', 'uber eats group link', 'uber-group-link'];
-  return guild.channels.cache.find((ch) => ch.type === ChannelType.GuildText && names.includes(norm(ch.name))) || null;
+  if (kind === 'ticket') {
+    return guild.channels.cache.find((ch) => {
+      const name = norm(ch.name);
+      return ch.type === ChannelType.GuildText && name.includes('uber') && name.includes('eats') && !name.includes('group') && !name.includes('log');
+    }) || null;
+  }
+
+  return guild.channels.cache.find((ch) => {
+    const name = norm(ch.name);
+    return ch.type === ChannelType.GuildText && name.includes('uber') && name.includes('group') && name.includes('link');
+  }) || null;
 }
 
 async function setupUberCategory(client, guild, report) {
@@ -54,6 +61,11 @@ async function setupUberCategory(client, guild, report) {
     category = await guild.channels.create({
       name: categoryName,
       type: ChannelType.GuildCategory,
+      permissionOverwrites: [{
+        id: (await getRole(guild, 'Custy', { create: false })).id,
+        allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory],
+        deny: [PermissionFlagsBits.SendMessages],
+      }],
       reason: 'GleeMart Uber Eats layout',
     });
     report.created.push(categoryName);
