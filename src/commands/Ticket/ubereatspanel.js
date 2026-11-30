@@ -14,7 +14,7 @@ import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
 
 const TICKET_OPENER_ROLE_ID = '1576393151680225290';
 
-const PANEL_MESSAGE = `:svc_ubereats: **60% OFF Uber Eats — Delivery Only**
+const PANEL_MESSAGE = `:svc_ubereats: **50% OFF Uber Eats — Delivery Only**
 Your favorites, for less. Open a ticket and we’ll guide you through your order.
 
 🛒 **Minimum $30 order**
@@ -25,7 +25,7 @@ Your favorites, for less. Open a ticket and we’ll guide you through your order
 1. Open a ticket and send your Uber Eats group link.
 2. Place your order through the group link.
 3. Send a screenshot of your final Uber Eats total at checkout.
-4. GleeMart will calculate your price with **60% OFF**.
+4. GleeMart will calculate your price with **50% OFF**.
 
 :cur_money_bag: **Accepted Payments**
 **Chime** • **Zelle** • **Crypto**
@@ -80,7 +80,7 @@ export default {
             });
         }
 
-        const panelBody = PANEL_MESSAGE.replace(/^:svc_ubereats: \*\*60% OFF Uber Eats — Delivery Only\*\*\n/, '');
+        const panelBody = PANEL_MESSAGE.replace(/^:svc_ubereats: \*\*50% OFF Uber Eats — Delivery Only\*\*\n/, '');
         const panelMessage = resolveCustomEmojis(interaction.guild, interaction.client, panelBody);
 
         const uberEatsLogo = 'https://upload.wikimedia.org/wikipedia/commons/9/9c/Uber_Eats.png';
@@ -93,7 +93,7 @@ export default {
             .setTitle(resolveCustomEmojis(
                 interaction.guild,
                 interaction.client,
-                ':svc_ubereats: **60% OFF Uber Eats — Delivery Only**',
+                ':svc_ubereats: **50% OFF Uber Eats — Delivery Only**',
             ))
             .setDescription(panelMessage)
             .setThumbnail(uberEatsLogo)

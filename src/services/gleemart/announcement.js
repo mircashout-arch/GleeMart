@@ -14,8 +14,8 @@ Before placing an order, please read this announcement carefully. By purchasing 
 
 GleeMart currently offers two services:
 
-### 🍔 Uber Eats — 60% OFF
-- Receive **60% off eligible Uber Eats orders**.
+### 🍔 Uber Eats — 50% OFF
+- Receive **50% off eligible Uber Eats orders**.
 - $30 minimum order requirement.
 - No maximum order amount.
 - Delivery orders only.
@@ -41,8 +41,8 @@ Want additional savings?
 GleeMart offers a VIP membership for **$20 per month**.
 
 VIP members receive:
-- **70% OFF Uber Eats.**
-- **70% OFF Lyft.**
+- **60% OFF Uber Eats.**
+- **60% OFF Lyft.**
 - Access to VIP discounts for the duration of their active membership.
 
 VIP membership is valid for one month after payment is confirmed. Once the membership expires, the VIP role is removed. To renew, open a ticket and follow the renewal instructions provided by staff.

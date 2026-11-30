@@ -1,8 +1,8 @@
 // GleeMart non-Uber-Eats configuration. Nothing here touches the Uber Eats ticket system.
 export const PRICING = Object.freeze({
-  ubereats: Object.freeze({ label: 'Uber Eats', minimum: 30, maximum: null, discountPercent: 60 }),
+  ubereats: Object.freeze({ label: 'Uber Eats', minimum: 30, maximum: null, discountPercent: 50 }),
   lyft: Object.freeze({ label: 'Lyft', minimum: 15, maximum: null, discountPercent: 50 }),
-  vipDiscountPercent: 70,
+  vipDiscountPercent: 60,
   boosterAllowance: 40,
   vipPriceUsd: 20,
 });
