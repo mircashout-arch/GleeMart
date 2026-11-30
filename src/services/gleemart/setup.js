@@ -2,7 +2,7 @@ import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { LAYOUT, STATUS } from './config.js';
 import { getRole, protectedIds } from './common.js';
 import { getState, updateState } from './state.js';
-import { infoEmbed, ticketTermsEmbed } from './lyft.js';
+import { infoEmbed, panel, ticketTermsEmbed } from './lyft.js';
 
 const norm = (s) => s.toLowerCase();
 const compact = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -277,6 +277,32 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
     report.reused.push(`🚕・lyft tickets (${lyftTicketsRefreshed} ticket message(s) branded)`);
   } else {
     report.skipped.push('🚕・lyft tickets branding (no existing ticket terms messages found)');
+  }
+
+  // Refresh the existing Lyft ticket-panel message so the channel itself shows
+  // the same small Lyft icon and large Lyft logo as the Lyft info channel.
+  // Do not create a second panel message or alter ticket permissions.
+  const lyftTicketsChannel = guild.channels.cache.find((ch) =>
+    ch.type === ChannelType.GuildText && norm(ch.name) === norm('🎫・lyft-tickets')
+  );
+
+  if (lyftTicketsChannel) {
+    const botMessages = await lyftTicketsChannel.messages.fetch({ limit: 50 });
+    const panelMessage = botMessages.find((m) =>
+      m.author?.id === client.user.id && m.embeds?.[0]?.title === '🚕 Book a Lyft'
+    );
+
+    const brandedPanel = panel();
+
+    if (panelMessage) {
+      await panelMessage.edit(brandedPanel);
+    } else {
+      await lyftTicketsChannel.send(brandedPanel);
+    }
+
+    report.reused.push('🎫・lyft-tickets (Lyft branding refreshed)');
+  } else {
+    report.skipped.push('🎫・lyft-tickets branding (channel not found)');
   }
 
   // Add only the Uber Eats info channel next to the existing Uber Eats ticket.
