@@ -4,6 +4,8 @@ import config from "../config/application.js";
 import { reconcileReactionRoleMessages } from "../services/reactionRoleService.js";
 import { reconcileTicketPanels, reconcileVerificationPanels, reconcileReactionRolePanelHealth } from "../services/panelHealthService.js";
 import { reconcileLevelRoles } from "../services/leveling/levelRoleSyncService.js";
+import { restoreServiceStatuses } from "../services/gleemart/status.js";
+import { sweepVipExpirations } from "../services/gleemart/vip.js";
 import { initRiffyAfterReady } from "../services/music/riffySetup.js";
 
 export default {
@@ -46,6 +48,8 @@ export default {
       startupLog(
         `Level role sync: scanned ${levelRoleSummary.scannedGuilds} guilds, pruned ${levelRoleSummary.prunedRewardEntries} stale rewards, re-awarded ${levelRoleSummary.rolesReAwarded} roles, errors ${levelRoleSummary.errors}`
       );
+      await restoreServiceStatuses(client).catch((e) => logger.warn(`GleeMart status restore failed: ${e.message}`));
+      await sweepVipExpirations(client).catch((e) => logger.warn(`GleeMart VIP sweep failed: ${e.message}`));
     } catch (error) {
       logger.error("Error in ready event:", error);
     }
