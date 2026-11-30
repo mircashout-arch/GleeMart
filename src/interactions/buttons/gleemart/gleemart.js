@@ -57,6 +57,7 @@ const lyftTotal = { name: 'lyft_total', async execute(i, client) {
 
 const lyftBooked = { name: 'lyft_booked', async execute(i, client) {
   const c = await ticketCtx(i, client, { staff: true }); if (!c) return;
+  if (['awaiting_vouch', 'awaiting_proof', 'completed'].includes(c.t.status)) return deny(i, 'This Lyft order has already been marked booked.');
   await updateState(client, i.guildId, (s) => {
     s.lyftTickets[i.channelId].status = 'awaiting_vouch';
     s.lyftTickets[i.channelId].bookedAt = new Date().toISOString();
