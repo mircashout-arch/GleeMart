@@ -620,7 +620,7 @@ const uberEatsAgreeHandler = {
   async execute(interaction) {
     if (!(await ensureGuildContext(interaction))) return;
     await interaction.reply({
-      content: '✅ **You’re all set.** Keep your cart unlocked and Discord notifications on. Follow the ordering instructions above and pay your confirmed 60% off delivery total.',
+      content: '✅ **You’re all set.** Keep your cart unlocked and Discord notifications on. Follow the ordering instructions above and pay your confirmed 50% off delivery total.',
       flags: MessageFlags.Ephemeral,
     });
   },
