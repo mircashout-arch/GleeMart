@@ -7,6 +7,7 @@ import { getGuildConfig, setGuildConfig } from './config/guildConfig.js';
 import { createError, ErrorTypes } from '../utils/errorHandler.js';
 import { insertVerificationAudit } from '../utils/database.js';
 import { ensureTypedServiceError } from '../utils/serviceErrorBoundary.js';
+import { getGleeMartVerificationGate } from './gleemart/verificationGate.js';
 
 const verificationCooldowns = new Map();
 const attemptTracker = new Map();
@@ -92,6 +93,11 @@ export async function verifyUser(client, guildId, userId, options = {}) {
         await trackVerificationAttempt(userId, guildId, defaultMaxAttempts, defaultAttemptWindowMs);
 
         await member.roles.add(verifiedRole.id, `User verified (${source})`);
+
+        const verificationGate = await getGleeMartVerificationGate(client, guildId);
+        if (verificationGate?.unverifiedRoleId && member.roles.cache.has(verificationGate.unverifiedRoleId)) {
+            await member.roles.remove(verificationGate.unverifiedRoleId, 'GleeMart verification completed');
+        }
 
         logVerificationAction(client, guildId, userId, 'verified', {
             source,
