@@ -253,7 +253,7 @@ async function handleLeveling(message, client) {
     const maxXP = levelingConfig.xpRange?.max || levelingConfig.xpPerMessage?.max || 25;
 
     const safeMinXP = Math.max(1, minXP);
-    const safeMaxXP = Math.max(safeMin, maxXP);
+    const safeMaxXP = Math.max(safeMinXP, maxXP);
 
     const xpToGive = Math.floor(Math.random() * (safeMaxXP - safeMinXP + 1)) + safeMinXP;
 
@@ -262,7 +262,7 @@ async function handleLeveling(message, client) {
       finalXP = Math.floor(finalXP * levelingConfig.xpMultiplier);
     }
 
-    const result = await addXp(message.client, message.guild, message.member, finalXP);
+    const result = await addXp(client, message.guild, message.member, finalXP);
 
     if (result?.leveledUp) {
       logger.info(
