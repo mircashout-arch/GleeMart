@@ -8,6 +8,7 @@ import { getGmChannel, gmLog } from './common.js';
 
 const L = PRICING.lyft;
 const COLOR = '#FF00BF';
+const LYFT_LOGO_URL = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Lyft_logo_2025.svg/330px-Lyft_logo_2025.svg.png';
 const btn = (id, label, style = ButtonStyle.Primary) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
 const row = (...b) => new ActionRowBuilder().addComponents(...b);
 
@@ -19,7 +20,7 @@ export const terms = () => [
 ].join('\n');
 
 export function infoEmbed() {
-  return new EmbedBuilder().setColor(COLOR).setTitle(`🚕 ${L.discountPercent}% OFF Lyft`)
+  return new EmbedBuilder().setColor(COLOR).setAuthor({ name: 'Lyft', iconURL: LYFT_LOGO_URL }).setTitle(`🚕 ${L.discountPercent}% OFF Lyft`).setThumbnail(LYFT_LOGO_URL)
     .setDescription([
       'Rides for less. Open a ticket in **🎫・lyft-tickets** and we will guide you.',
       '',
@@ -32,7 +33,7 @@ export function infoEmbed() {
 }
 
 export const panel = () => ({
-  embeds: [new EmbedBuilder().setColor(COLOR).setTitle('🚕 Book a Lyft')
+  embeds: [new EmbedBuilder().setColor(COLOR).setAuthor({ name: 'Lyft', iconURL: LYFT_LOGO_URL }).setTitle('🚕 Book a Lyft').setThumbnail(LYFT_LOGO_URL)
     .setDescription(`${terms()}\n\nPress the button to open a ride ticket.`)],
   components: [row(btn('lyft_open', 'Open Lyft Ticket', ButtonStyle.Success))],
 });
@@ -61,7 +62,7 @@ export async function openTicket(client, interaction) {
   });
   await ch.send({
     content: `<@${user.id}>`,
-    embeds: [new EmbedBuilder().setColor(COLOR).setTitle('🚕 Lyft Ride — Terms').setDescription(`${terms()}\n\n**Step 1:** agree to the terms to continue.`)],
+    embeds: [new EmbedBuilder().setColor(COLOR).setAuthor({ name: 'Lyft', iconURL: LYFT_LOGO_URL }).setTitle('🚕 Lyft Ride — Terms').setThumbnail(LYFT_LOGO_URL).setDescription(`${terms()}\n\n**Step 1:** agree to the terms to continue.`)],
     components: [row(btn('lyft_agree', 'I Agree', ButtonStyle.Success), btn('lyft_close', 'Close', ButtonStyle.Danger))],
   });
   await gmLog(client, guild, 'lyftLogs', { content: `Lyft ticket opened: ${ch} by <@${user.id}>`, allowedMentions: { parse: [] } });
