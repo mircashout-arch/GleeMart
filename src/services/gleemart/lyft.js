@@ -24,12 +24,21 @@ export function infoEmbed() {
     .setDescription([
       'Rides for less. Open a ticket in **🎫・lyft-tickets** and we will guide you.',
       '',
-      `🚕 **Minimum $${L.minimum}** — no maximum`,
+      `🚕 **Minimum ${L.minimum}** — no maximum`,
       `🚘 **Regular • XL • Black Truck (Luxury)**`,
       `💎 **VIP: ${PRICING.vipDiscountPercent}% OFF**`,
       '',
       `**Accepted Payments:** ${PAYMENT_METHODS.join(' • ')}`,
     ].join('\n'));
+}
+
+export function ticketTermsEmbed() {
+  return new EmbedBuilder()
+    .setColor(COLOR)
+    .setAuthor({ name: 'Lyft', iconURL: LYFT_LOGO_URL })
+    .setTitle('🚕 Lyft Ride — Terms')
+    .setThumbnail(LYFT_LOGO_URL)
+    .setDescription(`${terms()}\n\n**Step 1:** agree to the terms to continue.`);
 }
 
 export const panel = () => ({
@@ -62,7 +71,7 @@ export async function openTicket(client, interaction) {
   });
   await ch.send({
     content: `<@${user.id}>`,
-    embeds: [new EmbedBuilder().setColor(COLOR).setAuthor({ name: 'Lyft', iconURL: LYFT_LOGO_URL }).setTitle('🚕 Lyft Ride — Terms').setThumbnail(LYFT_LOGO_URL).setDescription(`${terms()}\n\n**Step 1:** agree to the terms to continue.`)],
+    embeds: [ticketTermsEmbed()],
     components: [row(btn('lyft_agree', 'I Agree', ButtonStyle.Success), btn('lyft_close', 'Close', ButtonStyle.Danger))],
   });
   await gmLog(client, guild, 'lyftLogs', { content: `Lyft ticket opened: ${ch} by <@${user.id}>`, allowedMentions: { parse: [] } });
