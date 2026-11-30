@@ -30,8 +30,10 @@ export default {
         }
 
         const welcomeChannelId = welcomeConfig?.channelId;
+        const requiresVerification = Boolean(verificationGate?.enabled || config?.verification?.enabled);
 
-        if (welcomeConfig?.enabled && welcomeChannelId) {
+        // Members who must verify receive their welcome only after verification succeeds.
+        if (!requiresVerification && welcomeConfig?.enabled && welcomeChannelId) {
             const channel = guild.channels.cache.get(welcomeChannelId);
             const me = guild.members.me;
             const permissions = channel?.isTextBased?.() && me ? channel.permissionsFor(me) : null;
