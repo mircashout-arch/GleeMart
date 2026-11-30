@@ -3,6 +3,7 @@ import { LAYOUT, STATUS } from './config.js';
 import { getRole, protectedIds } from './common.js';
 import { getState, updateState } from './state.js';
 import { infoEmbed, panel } from './lyft.js';
+import { joinStatusVoiceChannel } from './status.js';
 
 const norm = (s) => s.toLowerCase();
 const compact = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -166,6 +167,9 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
           if (existing.name !== statusDef.name) {
             await existing.setName(statusDef.name, 'GleeMart service status setup');
           }
+
+          // Join the single locked service-status voice channel as GleeMart.
+          await joinStatusVoiceChannel(client, guild, existing);
         } else {
           await applyCustyPermissions(existing, custyRole, def.id === 'general');
         }
