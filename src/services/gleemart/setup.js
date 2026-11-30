@@ -349,12 +349,12 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
           color: 0x00D084,
           title: '🍔 Uber Eats',
           description: [
-            '**60% OFF Uber Eats — Delivery Only**',
+            '**50% OFF Uber Eats — Delivery Only**',
             '',
             '💰 **Minimum Order:** $30',
             '🚚 **Delivery Only**',
             '♾️ **Maximum:** No maximum',
-            '💎 **VIP:** 70% OFF',
+            '💎 **VIP:** 60% OFF',
             '',
             '**Accepted Payments**',
             'Chime • Zelle • Crypto',
@@ -372,7 +372,32 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
           reason: 'GleeMart Uber Eats info channel placement',
         });
       }
-      report.reused.push('ℹ️・uber eats info');
+      const infoMessages = await uberInfo.messages.fetch({ limit: 50 });
+      const existingInfo = infoMessages.find((message) =>
+        message.author?.id === client.user.id && message.embeds?.[0]?.title === '🍔 Uber Eats'
+      );
+      const updatedInfoPayload = {
+        embeds: [{
+          color: 0x00D084,
+          title: '🍔 Uber Eats',
+          description: [
+            '**50% OFF Uber Eats — Delivery Only**',
+            '',
+            '💰 **Minimum Order:** $30',
+            '🚚 **Delivery Only**',
+            '♾️ **Maximum:** No maximum',
+            '💎 **VIP:** 60% OFF',
+            '',
+            '**Accepted Payments**',
+            'Chime • Zelle • Crypto',
+            '',
+            'Open the Uber Eats ticket to place your order.',
+          ].join('\\n'),
+        }],
+      };
+      if (existingInfo) await existingInfo.edit(updatedInfoPayload);
+      else await uberInfo.send(updatedInfoPayload);
+      report.reused.push('ℹ️・uber eats info (discount text refreshed)');
     }
 
     if (uberInfo.parentId === uberTicket.parentId) {
