@@ -219,6 +219,17 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
       ],
     });
     
+    const isUberEatsCategory = category?.name
+      && category.name.toLowerCase().replace(/[^a-z0-9]/g, '') === 'ubereats';
+
+    const uberEatsTranscriptChannel = isUberEatsCategory
+      ? guild.channels.cache.find((ch) =>
+          ch.type === ChannelType.GuildText
+          && ch.parentId === category.id
+          && ch.name.toLowerCase().replace(/[^a-z0-9]/g, '') === 'ubereatstranscripts'
+        )
+      : null;
+
     const ticketData = {
       id: channel.id,
       userId: member.id,
@@ -228,6 +239,7 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
       claimedBy: null,
       priority: priority || 'none',
       reason,
+      ...(uberEatsTranscriptChannel ? { transcriptChannelId: uberEatsTranscriptChannel.id } : {}),
     };
     
     await saveTicketData(guild.id, channel.id, ticketData);
@@ -838,13 +850,15 @@ export async function deleteTicket(channel, deleter) {
         if (attachment) {
           try {
             const guildConfig = await getGuildConfig(channel.client, channel.guild.id);
-            if (!guildConfig.ticketTranscriptChannelId) {
+            const transcriptChannelId = ticketData.transcriptChannelId || guildConfig.ticketTranscriptChannelId;
+
+            if (!transcriptChannelId) {
               logger.warn('No transcript channel configured, skipping transcript send', {
                 channelId: channel.id,
                 ticketNumber: ticketData.id
               });
             } else {
-              const transcriptChannel = await channel.client.channels.fetch(guildConfig.ticketTranscriptChannelId).catch(() => null);
+              const transcriptChannel = await channel.client.channels.fetch(transcriptChannelId).catch(() => null);
               
               if (!transcriptChannel) {
                 logger.error('Could not fetch transcript channel', {
