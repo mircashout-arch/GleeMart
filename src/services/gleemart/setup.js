@@ -2,7 +2,7 @@ import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { LAYOUT, STATUS } from './config.js';
 import { getRole, protectedIds } from './common.js';
 import { updateState } from './state.js';
-import { infoEmbed, panel } from './lyft.js';
+import { infoEmbed } from './lyft.js';
 
 const norm = (s) => s.toLowerCase();
 const compact = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -234,7 +234,7 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
   if (lyftInfoChannel) {
     const botMessages = await lyftInfoChannel.messages.fetch({ limit: 50 });
     const infoMessage = botMessages.find((m) =>
-      m.author?.id === client.user.id && m.embeds?.[0]?.title === `🚕 50% OFF Lyft`
+      m.author?.id === client.user.id && m.embeds?.[0]?.title?.includes('OFF Lyft')
     );
 
     if (infoMessage) {
