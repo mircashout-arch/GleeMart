@@ -15,6 +15,7 @@ import { createEmbed } from '../utils/embeds.js';
 import { getTicketData, saveTicketData } from '../utils/database.js';
 import { handleProofMessage } from '../services/gleemart/vouches.js';
 import { isCommandEnabled } from '../services/commandAccessService.js';
+import { enforceLinkPolicy } from '../services/linkModerationService.js';
 import {
   buildUberEatsFlowEmbed,
   buildPaymentResultEmbed,
@@ -41,6 +42,9 @@ export default {
       if (message.author.bot || !message.guild) return;
 
       logger.debug(`Message received from ${message.author.tag}: ${message.content}`);
+
+      const linkModerationProcessed = await enforceLinkPolicy(message, client);
+      if (linkModerationProcessed) return;
 
       const uberEatsFlowProcessed = await handleUberEatsCheckoutFlow(message);
       if (uberEatsFlowProcessed) return;
@@ -118,7 +122,7 @@ async function handlePrefixCommand(message, client) {
       if (restriction.blocked && restriction.reason) {
         const embed = createEmbed({
           title: 'Slash Command Only',
-          description: `${restriction.reason}\nUse \`/${resolvedCommandName}\` instead.`,
+          description: `${restriction.reason}\nUse `/${resolvedCommandName}` instead.`,
           color: 'info',
         });
         await message.channel.send({ embeds: [embed] }).catch(() => {});
@@ -249,7 +253,7 @@ async function handleLeveling(message, client) {
     const maxXP = levelingConfig.xpRange?.max || levelingConfig.xpPerMessage?.max || 25;
 
     const safeMinXP = Math.max(1, minXP);
-    const safeMaxXP = Math.max(safeMinXP, maxXP);
+    const safeMaxXP = Math.max(safeMin, maxXP);
 
     const xpToGive = Math.floor(Math.random() * (safeMaxXP - safeMinXP + 1)) + safeMinXP;
 
@@ -258,7 +262,7 @@ async function handleLeveling(message, client) {
       finalXP = Math.floor(finalXP * levelingConfig.xpMultiplier);
     }
 
-    const result = await addXp(client, message.guild, message.member, finalXP);
+    const result = await addXp(message.client, message.guild, message.member, finalXP);
 
     if (result?.leveledUp) {
       logger.info(
