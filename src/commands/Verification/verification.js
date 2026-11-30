@@ -8,7 +8,7 @@ import { logger } from '../../utils/logger.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { getWelcomeConfig } from '../../utils/database.js';
 import verificationDashboard from './modules/verification_dashboard.js';
-import { setGleeMartVerificationGate } from '../../services/gleemart/verificationGate.js';
+import { getGleeMartVerificationGate, setGleeMartVerificationGate } from '../../services/gleemart/verificationGate.js';
 
 export default {
     data: new SlashCommandBuilder()
@@ -107,6 +107,14 @@ export default {
 
 
 async function handleGleeMartSetup(interaction, guild, client) {
+    const existingGate = await getGleeMartVerificationGate(client, guild.id);
+    if (existingGate?.enabled && guild.channels.cache.has(existingGate.channelId)) {
+        return await InteractionHelper.safeReply(interaction, {
+            embeds: [infoEmbed('GleeMart Verification Already Set Up', `The verification channel is already configured: <#${existingGate.channelId}>. I did not create duplicates.`)],
+            flags: MessageFlags.Ephemeral
+        });
+    }
+
     const botMember = guild.members.me;
     if (!botMember?.permissions.has([PermissionFlagsBits.ManageChannels, PermissionFlagsBits.ManageRoles])) {
         throw createError(
