@@ -223,6 +223,79 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
     }
   }
 
+  // Add only the Uber Eats info channel next to the existing Uber Eats ticket.
+  // The existing Uber Eats ticket/log/group-link channels are never moved, renamed,
+  // re-permissioned, or otherwise modified.
+  const uberTicket = guild.channels.cache.find((ch) => {
+    const name = norm(ch.name);
+    return ch.type === ChannelType.GuildText
+      && name.includes('uber')
+      && name.includes('eats')
+      && !name.includes('log')
+      && !name.includes('group');
+  });
+
+  if (uberTicket) {
+    let uberInfo = guild.channels.cache.find((ch) =>
+      ch.type === ChannelType.GuildText && norm(ch.name) === norm('ℹ️・uber eats info')
+    );
+
+    if (!uberInfo) {
+      uberInfo = await guild.channels.create({
+        name: 'ℹ️・uber eats info',
+        type: ChannelType.GuildText,
+        parent: uberTicket.parentId || undefined,
+        permissionOverwrites: [{
+          id: custyRole.id,
+          allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory],
+          deny: [
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.SendMessagesInThreads,
+            PermissionFlagsBits.CreatePublicThreads,
+            PermissionFlagsBits.CreatePrivateThreads,
+          ],
+        }],
+        reason: 'GleeMart Uber Eats info channel',
+      });
+
+      await uberInfo.send({
+        embeds: [{
+          color: 0x00D084,
+          title: '🍔 Uber Eats',
+          description: [
+            '**60% OFF Uber Eats — Delivery Only**',
+            '',
+            '💰 **Minimum Order:** $30',
+            '🚚 **Delivery Only**',
+            '♾️ **Maximum:** No maximum',
+            '💎 **VIP:** 70% OFF',
+            '',
+            '**Accepted Payments**',
+            'Chime • Zelle • Crypto',
+            '',
+            'Open the Uber Eats ticket to place your order.',
+          ].join('\\n'),
+        }],
+      });
+
+      report.created.push('ℹ️・uber eats info');
+    } else {
+      if (uberInfo.parentId !== uberTicket.parentId && uberTicket.parentId) {
+        await uberInfo.setParent(uberTicket.parentId, {
+          lockPermissions: false,
+          reason: 'GleeMart Uber Eats info channel placement',
+        });
+      }
+      report.reused.push('ℹ️・uber eats info');
+    }
+
+    if (uberInfo.parentId === uberTicket.parentId) {
+      await uberInfo.setPosition(uberTicket.position);
+    }
+  } else {
+    report.skipped.push('ℹ️・uber eats info (existing Uber Eats ticket channel was not found)');
+  }
+
   const vip = await getRole(guild, 'VIP', { create: true });
   const boosters = await getRole(guild, 'Boosters', { create: true });
 
