@@ -18,6 +18,8 @@ import { initializeMusic } from './services/music/riffySetup.js';
 import { shutdownMusic } from './services/music/playerHandler.js';
 import pkg from '../package.json' with { type: 'json' };
 import { EXPECTED_SCHEMA_VERSION, EXPECTED_SCHEMA_LABEL } from './config/database/schemaVersion.js';
+import { getState } from './services/gleemart/state.js';
+import { joinStatusVoiceChannel } from './services/gleemart/status.js';
 
 class TitanBot extends Client {
   constructor() {
@@ -87,9 +89,24 @@ class TitanBot extends Client {
 
       initializeMusic(this);
       
+      this.once('ready', async () => {
+        this.user?.setPresence({ status: 'dnd' });
+
+        for (const guild of this.guilds.cache.values()) {
+          try {
+            const state = await getState(this, guild.id);
+            if (!state.channels.status) continue;
+            const channel = await guild.channels.fetch(state.channels.status).catch(() => null);
+            if (!channel) continue;
+            await joinStatusVoiceChannel(this, guild, channel);
+          } catch (error) {
+            logger.warn(`GleeMart voice reconnect failed for ${guild.id}: ${error.message}`);
+          }
+        }
+      });
+
       startupLog('Logging into Discord...');
       await this.login(this.config.bot.token);
-      this.user?.setPresence({ status: 'dnd' });
       startupLog('Discord login successful');
       
       startupLog('Registering slash commands globally...');
