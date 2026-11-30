@@ -2,6 +2,7 @@ import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { LAYOUT, STATUS } from './config.js';
 import { getRole, protectedIds } from './common.js';
 import { updateState } from './state.js';
+import { getGuildConfig } from '../config/guildConfig.js';
 
 const norm = (s) => s.toLowerCase();
 
@@ -25,6 +26,71 @@ async function applyCustyPermissions(channel, custyRole, canSend = false) {
   }
 
   await channel.permissionOverwrites.edit(custyRole, base);
+}
+
+
+function findUberChannel(guild, config, kind) {
+  const entries = Object.entries(config || {}).filter(([key, value]) =>
+    /channelId$/i.test(key) && typeof value === 'string' && value && /uber/i.test(key)
+  );
+  const wanted = kind === 'ticket'
+    ? entries.find(([key]) => /ticket|panel/i.test(key))
+    : entries.find(([key]) => /group.*link|link.*group/i.test(key));
+  if (wanted) return guild.channels.cache.get(wanted[1]) || null;
+
+  const names = kind === 'ticket'
+    ? ['uber-eats', 'uber eats', '🍔・uber-eats']
+    : ['uber-eats-group-link', 'uber eats group link', 'uber-group-link'];
+  return guild.channels.cache.find((ch) => ch.type === ChannelType.GuildText && names.includes(norm(ch.name))) || null;
+}
+
+async function setupUberCategory(client, guild, report) {
+  const categoryName = '🍔 UBER EATS';
+  let category = guild.channels.cache.find((ch) =>
+    ch.type === ChannelType.GuildCategory && norm(ch.name) === norm(categoryName)
+  );
+
+  if (!category) {
+    category = await guild.channels.create({
+      name: categoryName,
+      type: ChannelType.GuildCategory,
+      reason: 'GleeMart Uber Eats layout',
+    });
+    report.created.push(categoryName);
+  } else {
+    report.reused.push(categoryName);
+  }
+
+  const config = await getGuildConfig(client, guild.id);
+  const ticket = findUberChannel(guild, config, 'ticket');
+  const groupLink = findUberChannel(guild, config, 'group');
+
+  if (ticket) {
+    if (norm(ticket.name) !== norm('🎫・uber eats ticket')) {
+      await ticket.setName('🎫・uber eats ticket', 'GleeMart Uber Eats layout');
+    }
+    if (ticket.parentId !== category.id) {
+      await ticket.setParent(category.id, {
+        lockPermissions: false,
+        reason: 'GleeMart Uber Eats layout',
+      });
+    }
+    report.reused.push('🎫・uber eats ticket');
+  } else {
+    report.skipped.push('🎫・uber eats ticket (existing Uber Eats ticket channel was not found)');
+  }
+
+  if (groupLink) {
+    if (groupLink.parentId !== category.id) {
+      await groupLink.setParent(category.id, {
+        lockPermissions: false,
+        reason: 'GleeMart Uber Eats layout',
+      });
+    }
+    report.reused.push(groupLink.name);
+  } else {
+    report.skipped.push('Uber Eats group link channel (existing channel was not found)');
+  }
 }
 
 async function applyStaffPermissions(channel, staffRole, client, everyone) {
@@ -104,6 +170,8 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
   ];
 
   const found = {};
+
+  await setupUberCategory(client, guild, report);
 
   for (const group of LAYOUT) {
     let category = guild.channels.cache.find((c) => c.type === ChannelType.GuildCategory
