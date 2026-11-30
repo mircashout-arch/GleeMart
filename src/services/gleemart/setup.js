@@ -4,6 +4,7 @@ import { getRole, protectedIds } from './common.js';
 import { updateState } from './state.js';
 
 const norm = (s) => s.toLowerCase();
+const compact = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 async function applyCustyPermissions(channel, custyRole, canSend = false) {
   const base = {
@@ -237,7 +238,7 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
 
   if (uberTicket) {
     let uberInfo = guild.channels.cache.find((ch) =>
-      ch.type === ChannelType.GuildText && norm(ch.name) === norm('ℹ️・uber eats info')
+      ch.type === ChannelType.GuildText && compact(ch.name) === compact('uber eats info')
     );
 
     if (!uberInfo) {
@@ -294,6 +295,42 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
     }
   } else {
     report.skipped.push('ℹ️・uber eats info (existing Uber Eats ticket channel was not found)');
+  }
+
+  // Create/reuse the Uber Eats transcript channel inside the existing Uber Eats category.
+  // This is separate from the existing global GleeMart transcript channel so Uber Eats
+  // tickets can keep their transcripts inside the Uber Eats category.
+  const uberCategory = guild.channels.cache.find((ch) =>
+    ch.type === ChannelType.GuildCategory && compact(ch.name) === compact('🍔 UBER EATS')
+  );
+
+  if (uberCategory) {
+    let uberTranscripts = guild.channels.cache.find((ch) =>
+      ch.type === ChannelType.GuildText && compact(ch.name) === compact('📜・uber eats transcripts')
+    );
+
+    if (!uberTranscripts) {
+      uberTranscripts = await guild.channels.create({
+        name: '📜・uber eats transcripts',
+        type: ChannelType.GuildText,
+        parent: uberCategory.id,
+        permissionOverwrites: staffOverwrites,
+        reason: 'GleeMart Uber Eats transcript channel',
+      });
+
+      report.created.push('📜・uber eats transcripts');
+    } else {
+      if (uberTranscripts.parentId !== uberCategory.id) {
+        await uberTranscripts.setParent(uberCategory.id, {
+          lockPermissions: false,
+          reason: 'GleeMart Uber Eats transcript channel placement',
+        });
+      }
+      await uberTranscripts.permissionOverwrites.set(staffOverwrites);
+      report.reused.push('📜・uber eats transcripts');
+    }
+  } else {
+    report.skipped.push('📜・uber eats transcripts (Uber Eats category was not found)');
   }
 
   // Restrict the existing Uber Eats group-links channel by Staff role hierarchy.
