@@ -26,11 +26,18 @@ async function postPanels(client, guild) {
     `💎 **VIP** — ${PRICING.vipDiscountPercent}% OFF both • $${PRICING.vipPriceUsd}/month`,
     `🚀 **Boosters** — +$${PRICING.boosterAllowance} allowance`,
     '', `**Payments:** ${pay}`].join('\n'))] });
-  await send('vip', { embeds: [new EmbedBuilder().setColor('#F1C40F').setTitle('💎 VIP').setDescription([
+  const vipPayload = { embeds: [new EmbedBuilder().setColor('#F1C40F').setTitle('💎 VIP').setDescription([
     `$${PRICING.vipPriceUsd}/month for **${PRICING.vipDiscountPercent}% OFF** Uber Eats and Lyft.`,
     'Payment is verified manually by staff; VIP lasts one month from confirmation.',
     'To renew after it expires, open a ticket.', '', `**Payments:** ${pay}`].join('\n'))],
-    components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('vip_request').setLabel('Request VIP').setStyle(ButtonStyle.Success))] });
+    components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('vip_request').setLabel('Request VIP').setStyle(ButtonStyle.Success))] };
+  const vipChannel = await getGmChannel(client, guild, 'vip');
+  if (vipChannel?.isTextBased()) {
+    const recent = await vipChannel.messages.fetch({ limit: 50 });
+    const existingVipPanel = recent.find((message) => message.author?.id === client.user.id && message.embeds?.[0]?.title === '💎 VIP');
+    if (existingVipPanel) { await existingVipPanel.edit(vipPayload); posts.push('vip (updated existing panel)'); }
+    else { await vipChannel.send(vipPayload); posts.push('vip'); }
+  }
   await send('boosters', { embeds: [new EmbedBuilder().setColor('#F47FFF').setTitle('🚀 Boosters').setDescription(
     `Boost the server to get the **Boosters** role and a **+$${PRICING.boosterAllowance} allowance** on top of the normal service eligibility. It is not a discount and there is no order maximum.`)] });
   return posts;
