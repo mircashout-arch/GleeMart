@@ -89,6 +89,7 @@ class TitanBot extends Client {
       
       startupLog('Logging into Discord...');
       await this.login(this.config.bot.token);
+      this.user?.setPresence({ status: 'dnd' });
       startupLog('Discord login successful');
       
       startupLog('Registering slash commands globally...');
@@ -331,7 +332,7 @@ class TitanBot extends Client {
         guildId: this.config.bot.guildId,
       });
     } catch (error) {
-      logger.error('Error registering commands:', error);
+      logger.error('Error registering slash commands:', error);
     }
   }
 
@@ -386,7 +387,7 @@ class TitanBot extends Client {
   shutdownLog('Bot stopped successfully.');
       process.exit(0);
     } catch (error) {
-      logger.error('Error during graceful shutdown:', error);
+      logger.error('Error during shutdown:', error);
       process.exit(1);
     }
   }
