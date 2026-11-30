@@ -2,6 +2,7 @@ import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { LAYOUT, STATUS } from './config.js';
 import { getRole, protectedIds } from './common.js';
 import { updateState } from './state.js';
+import { infoEmbed } from './lyft.js';
 
 const norm = (s) => s.toLowerCase();
 const compact = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -222,6 +223,29 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
       found[def.id] = ch.id;
       report.created.push(def.name);
     }
+  }
+
+  // Refresh the existing Lyft info/panel message so branding changes are applied
+  // to the channel that is already in the server. Do not create duplicate messages.
+  const lyftInfoChannel = guild.channels.cache.find((ch) =>
+    ch.type === ChannelType.GuildText && norm(ch.name) === norm('🚕・lyft-info')
+  );
+
+  if (lyftInfoChannel) {
+    const botMessages = await lyftInfoChannel.messages.fetch({ limit: 50 });
+    const infoMessage = botMessages.find((m) =>
+      m.author?.id === client.user.id && m.embeds?.[0]?.title?.includes('OFF Lyft')
+    );
+
+    if (infoMessage) {
+      await infoMessage.edit({ embeds: [infoEmbed()] });
+    } else {
+      await lyftInfoChannel.send({ embeds: [infoEmbed()] });
+    }
+
+    report.reused.push('🚕・lyft-info (Lyft branding refreshed)');
+  } else {
+    report.skipped.push('🚕・lyft-info branding (channel not found)');
   }
 
   // Add only the Uber Eats info channel next to the existing Uber Eats ticket.
