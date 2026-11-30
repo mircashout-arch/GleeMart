@@ -7,6 +7,7 @@ import { getGleeMartVerificationGate } from '../services/gleemart/verificationGa
 import { logEvent, EVENT_TYPES } from '../services/loggingService.js';
 import { logger } from '../utils/logger.js';
 import { syncBoosterRole } from '../services/gleemart/boosters.js';
+import { gmLog } from '../services/gleemart/common.js';
 
 export default {
   name: Events.GuildMemberUpdate,
@@ -20,8 +21,28 @@ export default {
         logger.warn(`Post-verification welcome failed for member ${newMember.id}: ${error.message}`)
       );
 
-      if (oldMember.premiumSince?.getTime?.() !== newMember.premiumSince?.getTime?.()) {
+      const wasBoosting = Boolean(oldMember.premiumSince);
+      const isBoosting = Boolean(newMember.premiumSince);
+      if (wasBoosting !== isBoosting) {
         await syncBoosterRole(newMember).catch((e) => logger.warn(`Booster role sync failed: ${e.message}`));
+
+        const boosterRole = newMember.guild.roles.cache.find((role) => role.name === 'Boosters');
+        const embed = new EmbedBuilder()
+          .setColor(isBoosting ? 0xF47FFF : 0x747F8D)
+          .setTitle(isBoosting ? '🚀 New Server Boost!' : '💨 Server Boost Ended')
+          .setDescription(
+            isBoosting
+              ? `${newMember.user} just boosted the server! Thank you for supporting GleeMart.`
+              : `${newMember.user} is no longer boosting the server.`
+          )
+          .addFields(
+            { name: 'Member', value: `${newMember.user.tag} (\`${newMember.id}\`)`, inline: true },
+            { name: 'Booster Role', value: boosterRole ? (isBoosting ? 'Assigned' : 'Removed') : 'Role not found', inline: true }
+          )
+          .setThumbnail(newMember.user.displayAvatarURL())
+          .setTimestamp();
+
+        await gmLog(newMember.client, newMember.guild, 'boosters', { embeds: [embed] });
       }
 
       if (oldMember.nickname !== newMember.nickname) {
