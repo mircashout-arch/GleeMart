@@ -149,6 +149,16 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
 
         if (group.staffOnly || def.staff) {
           await existing.permissionOverwrites.set(staffOverwrites);
+        } else if (def.type === 'voice' && def.id === 'status') {
+          await applyCustyPermissions(existing, custyRole, false);
+          await existing.permissionOverwrites.edit(client.user.id, {
+            ViewChannel: true,
+            Connect: true,
+            Speak: true,
+            Stream: true,
+            UseVAD: true,
+            ManageChannels: true,
+          });
         } else {
           await applyCustyPermissions(existing, custyRole, def.id === 'general');
         }
@@ -184,6 +194,17 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
               PermissionFlagsBits.Speak,
               PermissionFlagsBits.Stream,
               PermissionFlagsBits.UseVAD,
+            ],
+          },
+          {
+            id: client.user.id,
+            allow: [
+              PermissionFlagsBits.ViewChannel,
+              PermissionFlagsBits.Connect,
+              PermissionFlagsBits.Speak,
+              PermissionFlagsBits.Stream,
+              PermissionFlagsBits.UseVAD,
+              PermissionFlagsBits.ManageChannels,
             ],
           },
         ];
