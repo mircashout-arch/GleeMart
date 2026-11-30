@@ -1,7 +1,7 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { LAYOUT, STATUS } from './config.js';
 import { getRole, protectedIds } from './common.js';
-import { updateState } from './state.js';
+import { getState, updateState } from './state.js';
 import { infoEmbed, panel } from './lyft.js';
 
 const norm = (s) => s.toLowerCase();
@@ -159,6 +159,13 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
             UseVAD: true,
             ManageChannels: true,
           });
+
+          // Apply the currently persisted status name to the existing channel.
+          const statusState = await getState(client, guild.id);
+          const statusDef = STATUS[statusState.status] || STATUS.open;
+          if (existing.name !== statusDef.name) {
+            await existing.setName(statusDef.name, 'GleeMart service status setup');
+          }
         } else {
           await applyCustyPermissions(existing, custyRole, def.id === 'general');
         }
