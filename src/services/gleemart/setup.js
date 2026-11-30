@@ -150,6 +150,8 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
         if (group.staffOnly || def.staff) {
           await existing.permissionOverwrites.set(staffOverwrites);
         } else if (def.type === 'voice' && def.id === 'status') {
+          // Keep the existing status channel locked for customers, while ensuring
+          // the bot can access it and the channel name always reflects OPEN on setup.
           await applyCustyPermissions(existing, custyRole, false);
           await existing.permissionOverwrites.edit(client.user.id, {
             ViewChannel: true,
@@ -159,6 +161,9 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
             UseVAD: true,
             ManageChannels: true,
           });
+          if (existing.name !== STATUS.open.name) {
+            await existing.setName(STATUS.open.name, 'GleeMart service status setup');
+          }
         } else {
           await applyCustyPermissions(existing, custyRole, def.id === 'general');
         }
