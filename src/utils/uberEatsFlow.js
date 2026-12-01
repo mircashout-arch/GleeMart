@@ -2,23 +2,6 @@ import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'disc
 
 export const UBER_EATS_PAYMENT_METHODS = 'Chime • Zelle • Crypto';
 
-export function buildUberEatsOrderTermsEmbed(guild) {
-  return buildUberEatsFlowEmbed(guild, '🛵 Pickup & Delivery — Order Terms', [
-    '**50% off before rounding.**',
-    '',
-    '🏃 **Choose pickup or delivery** → add your items → pay your confirmed price.',
-    '',
-    '🏃 **Keep the cart unlocked** and Discord notifications on. **Yes, I Agree** starts your order; **No, Close Ticket** deletes this ticket.',
-    '',
-    '💰 **Accepted Payments**',
-    '💵 CashApp • 💜 Zelle • 💙 Venmo',
-    '🟩 Chime • 💳 Card & more',
-    '',
-    '🧑‍🤝‍🧑 **Your Team**',
-    'GleeMart staff will guide you through the order and confirm your price before payment.',
-  ].join('\\n'));
-}
-
 export function buildUberEatsFulfillmentChoiceEmbed(guild, customerMention) {
   return buildUberEatsFlowEmbed(guild, '🏃 Choose Pickup or Delivery', [
     '**Step 1 of 6 · Order Setup** ▱▱▱▱▱▱',
