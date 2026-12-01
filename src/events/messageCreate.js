@@ -280,39 +280,60 @@ async function handleLeveling(message, client) {
 async function handleUberEatsCheckoutFlow(message) {
   try {
     const ticketData = await getTicketData(message.guild.id, message.channel.id);
-    const flow = ticketData?.uberEatsFlow;
 
-    // The customer's checkout screenshot is the trigger for the next step.
-    // Do not require the saved group-link/stage state to be perfect before
-    // responding: if this is the ticket owner and they attach a file, advance
-    // the customer flow immediately.
-    if (!flow) return false;
+    // The screenshot itself is the trigger. The ticket owner is the only
+    // customer allowed to advance this flow. Do not require uberEatsFlow to
+    // already exist: older tickets can have the customer/order data saved
+    // without the flow object, and the screenshot must still advance them.
+    if (!ticketData?.userId) return false;
     if (String(ticketData.userId) !== String(message.author.id)) return false;
 
-    // Discord can omit or vary attachment contentType/filename metadata.
-    // In the customer's active Uber Eats checkout stage, the first attachment
-    // is the submitted checkout screenshot. Do not reject it based on metadata.
     const imageAttachment = [...message.attachments.values()][0];
     if (!imageAttachment) return false;
+
+    const flow = ticketData.uberEatsFlow || {};
 
     logger.info('Uber Eats checkout screenshot received:', {
       guildId: message.guild.id,
       channelId: message.channel.id,
       userId: message.author.id,
+      ticketOwnerId: ticketData.userId,
+      hasUberEatsFlow: Boolean(ticketData.uberEatsFlow),
+      flowStage: flow.stage || null,
       attachmentId: imageAttachment.id,
       attachmentName: imageAttachment.name || null,
       attachmentContentType: imageAttachment.contentType || null,
     });
 
-    // Send the customer-facing transition BEFORE OCR or database persistence.
-    // The screenshot is a separate Discord message so it visibly appears
-    // above the Step 3 instructions, exactly as requested.
-    await message.channel.send({
-      files: [{
-        attachment: imageAttachment.url,
-        name: imageAttachment.name || 'uber-eats-checkout.png',
-      }],
-    });
+    // Re-post the customer's screenshot first. If the bot cannot re-upload
+    // the attachment, fall back to the original Discord CDN URL. Neither
+    // failure is allowed to block the next-step message.
+    try {
+      await message.channel.send({
+        files: [{
+          attachment: imageAttachment.url,
+          name: imageAttachment.name || 'uber-eats-checkout.png',
+        }],
+      });
+    } catch (attachmentError) {
+      logger.warn('Could not re-upload Uber Eats checkout screenshot; using image embed fallback:', {
+        error: attachmentError.message,
+        guildId: message.guild.id,
+        channelId: message.channel.id,
+      });
+
+      await message.channel.send({
+        embeds: [{
+          image: { url: imageAttachment.url },
+        }],
+      }).catch((embedError) => {
+        logger.warn('Could not post Uber Eats screenshot embed fallback:', {
+          error: embedError.message,
+          guildId: message.guild.id,
+          channelId: message.channel.id,
+        });
+      });
+    }
 
     const checkoutDetails = {
       restaurant: flow.restaurantName || 'See checkout screenshot',
@@ -320,6 +341,8 @@ async function handleUberEatsCheckoutFlow(message) {
       phone: flow.phone && flow.phone !== 'Not provided' ? flow.phone : 'N/A',
     };
 
+    // This customer-facing transition is independent of screenshot re-upload,
+    // OCR, and database persistence.
     await message.channel.send({
       embeds: [buildGroupLinkReceivedEmbed(message.guild, flow.groupLink, {
         ...checkoutDetails,
@@ -376,7 +399,6 @@ async function handleUberEatsCheckoutFlow(message) {
       });
     }
 
-    // Staff receives the same checkout screenshot in both review messages.
     await message.channel.send({
       embeds: [buildStaffReviewEmbed(message.guild, imageAttachment.url, {
         ...finalCheckoutDetails,
@@ -392,7 +414,14 @@ async function handleUberEatsCheckoutFlow(message) {
 
     return true;
   } catch (error) {
-    logger.error('Error handling Uber Eats checkout flow:', error);
+    logger.error('Error handling Uber Eats checkout flow:', {
+      error: error.message,
+      stack: error.stack,
+      guildId: message.guild?.id,
+      channelId: message.channel?.id,
+      userId: message.author?.id,
+      attachmentCount: message.attachments?.size || 0,
+    });
     return false;
   }
 }
