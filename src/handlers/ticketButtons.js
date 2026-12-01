@@ -343,7 +343,7 @@ const uberEatsGroupLinkModalHandler = {
         ...ticketData,
         uberEatsFlow: {
           ...(ticketData.uberEatsFlow || {}),
-          stage: 'awaiting_unlock',
+          stage: 'awaiting_screenshot',
           groupLink,
           groupLinkSubmittedAt: new Date().toISOString(),
         },
@@ -368,8 +368,8 @@ const uberEatsGroupLinkModalHandler = {
       });
 
       await interaction.channel.send({
-        embeds: [buildGroupLinkReceivedEmbed(interaction.guild, context.ticketData.uberEatsFlow?.groupLink)],
-        components: buildUnlockButtons(),
+        embeds: [buildScreenshotPromptEmbed(interaction.guild)],
+        components: buildScreenshotButtons(),
       });
       await interaction.editReply({ content: 'Step 1 complete. Step 2 has been posted in this ticket.' });
     } catch (error) {
@@ -399,10 +399,10 @@ const uberEatsGroupUnlockHandler = {
       });
 
       await interaction.channel.send({
-        embeds: [buildScreenshotPromptEmbed(interaction.guild)],
-        components: buildScreenshotButtons(),
+        embeds: [buildGroupLinkReceivedEmbed(interaction.guild, context.ticketData.uberEatsFlow?.groupLink)],
+        components: buildUnlockButtons(),
       });
-      await interaction.editReply({ content: 'Step 2 complete. Unlock Your Group Order has been posted.' });
+      await interaction.editReply({ content: 'Step 3 complete. Staff review is now available.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_group_unlock' });
     }
