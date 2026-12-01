@@ -107,6 +107,7 @@ export function buildUberEatsFlowEmbed(guild, title, description) {
     })
     .setTitle(title)
     .setDescription(description)
+    .setThumbnail(guild?.client?.user?.displayAvatarURL({ extension: 'png', size: 256 }))
     .setColor('#00D084')
     .setFooter({ text: 'GleeMart · Uber Eats · Private guide help' });
 }
