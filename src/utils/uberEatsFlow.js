@@ -135,7 +135,7 @@ export function buildStaffReviewButtons() {
     new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId('ubereats_staff_verify').setLabel('Staff: Verify Cart Details').setStyle(ButtonStyle.Success).setEmoji('✅'),
       new ButtonBuilder().setCustomId('ubereats_staff_decline').setLabel('Staff: Decline Cart').setStyle(ButtonStyle.Danger).setEmoji('❌'),
-      new ButtonBuilder().setCustomId('ubereats_staff_request_screenshot').setLabel('Staff: Request New Screenshot').setStyle(ButtonStyle.Secondary).setEmoji('📸'),
+      new ButtonBuilder().setCustomId('ubereats_staff_request_screenshot').setLabel('Staff: Request New Screenshot').setStyle(ButtonStyle.Danger).setEmoji('📸'),
     ),
     new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId('ubereats_edit_order_details').setLabel('Edit Order Details').setStyle(ButtonStyle.Secondary).setEmoji('✏️'),
