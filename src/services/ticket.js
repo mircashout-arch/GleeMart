@@ -18,6 +18,7 @@ import { logTicketEvent } from '../utils/ticket/ticketLogging.js';
 import { createError, ErrorTypes } from '../utils/errorHandler.js';
 import { ensureTypedServiceError, wrapServiceBoundary } from '../utils/serviceErrorBoundary.js';
 import { PRIORITY_MAP } from '../utils/helpers.js';
+import { recordCompletedOrder } from './gleemart/staffLeaderboard.js';
 const TICKET_DELETE_DELAY_MS = 3000;
 const TICKET_DELETE_DELAY_SECONDS = Math.floor(TICKET_DELETE_DELAY_MS / 1000);
 const TICKET_SERVICE = 'ticketService';
@@ -336,6 +337,16 @@ export async function closeTicket(channel, closer, reason = 'No reason provided'
     ticketData.closeReason = reason;
     
     await saveTicketData(channel.guild.id, channel.id, ticketData);
+
+    const isUberEatsCompletion = Boolean(ticketData.uberEatsFlow) || Boolean(channel.parent?.name?.toLowerCase().replace(/[^a-z0-9]/g, '').includes('ubereats'));
+    if (isUberEatsCompletion) {
+      await recordCompletedOrder(channel.client, {
+        guildId: channel.guild.id,
+        ticketId: channel.id,
+        staffId: closer.id,
+        service: 'ubereats',
+      }).catch((error) => logger.warn(`Could not record Uber Eats staff completion for ${channel.id}: ${error.message}`));
+    }
 
     if (closedCategoryId && channel.parentId !== closedCategoryId) {
       const closedCategory = channel.guild.channels.cache.get(closedCategoryId)

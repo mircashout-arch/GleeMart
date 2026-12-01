@@ -61,6 +61,7 @@ const lyftBooked = { name: 'lyft_booked', async execute(i, client) {
   await updateState(client, i.guildId, (s) => {
     s.lyftTickets[i.channelId].status = 'awaiting_vouch';
     s.lyftTickets[i.channelId].bookedAt = new Date().toISOString();
+    s.lyftTickets[i.channelId].bookedBy = i.user.id;
   });
   await i.reply({ content: `Ride booked by <@${i.user.id}>.`, allowedMentions: { parse: [] } });
   await i.channel.send({ content: `<@${c.t.userId}>`, allowedMentions: { users: [c.t.userId] }, ...completionMessage() });

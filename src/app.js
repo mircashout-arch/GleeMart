@@ -20,6 +20,7 @@ import pkg from '../package.json' with { type: 'json' };
 import { EXPECTED_SCHEMA_VERSION, EXPECTED_SCHEMA_LABEL } from './config/database/schemaVersion.js';
 import { getState } from './services/gleemart/state.js';
 import { joinStatusVoiceChannel } from './services/gleemart/status.js';
+import { resetWeeklyLeaderboards } from './services/gleemart/staffLeaderboard.js';
 
 class TitanBot extends Client {
   constructor() {
@@ -271,6 +272,7 @@ class TitanBot extends Client {
     cron.schedule('* * * * *', runSafeTask('giveaway_check', () => checkGiveaways(this)));
     cron.schedule('* * * * *', runSafeTask('gleemart_vip_expiry', () => sweepVipExpirations(this)));
     cron.schedule('*/15 * * * *', runSafeTask('counter_update', () => this.updateAllCounters()));
+    cron.schedule('0 0 * * 0', runSafeTask('staff_leaderboard_weekly_reset', () => resetWeeklyLeaderboards(this)), { timezone: 'America/New_York' });
   }
 
   async updateAllCounters() {
