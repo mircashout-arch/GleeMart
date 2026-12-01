@@ -17,6 +17,7 @@ import {
   buildUnlockHelpEmbed,
   buildScreenshotPromptEmbed,
   buildScreenshotButtons,
+  buildScreenshotHelpEmbed,
   buildReviewHelpEmbed,
   buildStaffReviewEmbed,
   buildStaffReviewButtons,
@@ -342,7 +343,7 @@ const uberEatsGroupLinkModalHandler = {
         ...ticketData,
         uberEatsFlow: {
           ...(ticketData.uberEatsFlow || {}),
-          stage: 'awaiting_screenshot',
+          stage: 'awaiting_unlock',
           groupLink,
           groupLinkSubmittedAt: new Date().toISOString(),
         },
@@ -367,8 +368,8 @@ const uberEatsGroupLinkModalHandler = {
       });
 
       await interaction.channel.send({
-        embeds: [buildScreenshotPromptEmbed(interaction.guild)],
-        components: buildScreenshotButtons(),
+        embeds: [buildGroupLinkReceivedEmbed(interaction.guild, groupLink)],
+        components: buildUnlockButtons(),
       });
       await interaction.editReply({ content: 'Step 1 complete. Step 2 has been posted in this ticket.' });
     } catch (error) {
@@ -384,7 +385,7 @@ const uberEatsGroupUnlockHandler = {
       if (!(await ensureGuildContext(interaction))) return;
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const context = await assertUberEatsCustomer(interaction, client, 'confirm that you unlocked the group order');
-      if (context.ticketData.uberEatsFlow?.stage !== 'staff_review') {
+      if (context.ticketData.uberEatsFlow?.stage !== 'awaiting_unlock') {
         return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The group-order unlock step is not currently available.' });
       }
 
@@ -392,16 +393,16 @@ const uberEatsGroupUnlockHandler = {
         ...context.ticketData,
         uberEatsFlow: {
           ...(context.ticketData.uberEatsFlow || {}),
-          stage: 'staff_review',
+          stage: 'awaiting_screenshot',
           unlockedAt: new Date().toISOString(),
         },
       });
 
       await interaction.channel.send({
-        embeds: [buildGroupLinkReceivedEmbed(interaction.guild, context.ticketData.uberEatsFlow?.groupLink)],
-        components: buildUnlockButtons(),
+        embeds: [buildScreenshotPromptEmbed(interaction.guild)],
+        components: buildScreenshotButtons(),
       });
-      await interaction.editReply({ content: 'Step 3 — Unlock Your Group Order has been posted in this ticket.' });
+      await interaction.editReply({ content: 'Step 2 complete. Step 3 has been posted in this ticket.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_group_unlock' });
     }
@@ -419,6 +420,21 @@ const uberEatsGroupUnlockHelpHandler = {
       await interaction.editReply({ content: 'Help posted in this ticket.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_group_unlock_help' });
+    }
+  },
+};
+
+const uberEatsScreenshotHelpHandler = {
+  name: 'ubereats_screenshot_help',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await assertUberEatsCustomer(interaction, client, 'view help for this step');
+      await interaction.channel.send({ embeds: [buildScreenshotHelpEmbed(interaction.guild)] });
+      await interaction.editReply({ content: 'Help posted in this ticket.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_screenshot_help' });
     }
   },
 };
@@ -1149,6 +1165,7 @@ export {
   uberEatsGroupLinkModalHandler,
   uberEatsGroupUnlockHandler,
   uberEatsGroupUnlockHelpHandler,
+  uberEatsScreenshotHelpHandler,
   uberEatsReviewHelpHandler,
   uberEatsStaffVerifyHandler,
   uberEatsPaymentConfirmedHandler,
