@@ -27,7 +27,7 @@ const RULES_TEXT = [
 'Make sure the customer completes the vouch process before closing the ticket whenever applicable.',
 '',
 '### 💵 COMMISSION FEE',
-'The current commission fee is **$4 per completed order.**',
+'The current commission fee is **$1.75 per completed order.**',
 '',
 'All completed orders are tracked by the owner to ensure the required commission is compensated for every order.',
 '',
@@ -36,7 +36,7 @@ const RULES_TEXT = [
 '- 💳 **Zelle**',
 '- 💵 **Chime**',
 '',
-'**This commission fee is NOT final.** It may be lowered in the future, but **until further notice, $4 is the required fee for every completed order.**',
+'**This commission fee is NOT final.** It may be lowered in the future, but **until further notice, $1.75 is the required fee for every completed order.**',
 '',
 '### 🚫 FREE ORDERS',
 'If a customer asks for a service **for free**, **DO NOT reply or negotiate.**',
@@ -107,11 +107,19 @@ export default {
       await rulesChannel.permissionOverwrites.set(overwrites);
     }
 
-    let rulesMessage = (await rulesChannel.messages.fetch({ limit: 20 })).filter((message) => message.author.id === client.user.id).first();
+    const rulesEmbed = new EmbedBuilder()
+      .setTitle('🚨 GleeMart Staff Rules')
+      .setDescription(RULES_TEXT)
+      .setFooter({ text: 'GleeMart Staff • Follow all rules on every order' });
+
+    let rulesMessage = (await rulesChannel.messages.fetch({ limit: 20 }))
+      .filter((message) => message.author.id === client.user.id)
+      .first();
+
     if (rulesMessage) {
-      await rulesMessage.edit({ content: RULES_TEXT, allowedMentions: { parse: [] } });
+      await rulesMessage.edit({ content: '', embeds: [rulesEmbed], allowedMentions: { parse: [] } });
     } else {
-      rulesMessage = await rulesChannel.send({ content: RULES_TEXT, allowedMentions: { parse: [] } });
+      rulesMessage = await rulesChannel.send({ content: '', embeds: [rulesEmbed], allowedMentions: { parse: [] } });
     }
 
     return interaction.reply({
