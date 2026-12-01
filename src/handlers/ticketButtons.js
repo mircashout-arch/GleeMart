@@ -25,6 +25,7 @@ import {
   buildUberEatsPaymentConfirmationButtons,
   buildUberEatsHourWaitButtons,
   buildUberEatsOrderPlacedButtons,
+  buildUberEatsOrderPlacedStaffButton,
   buildUberEatsOrderPlacedEmbed,
   buildUberEatsPlacingOrderEmbed,
   buildUberEatsProofEmbed,
@@ -474,7 +475,7 @@ const uberEatsPaymentConfirmedHandler = {
         uberEatsFlow: { ...flow, stage: 'placing_order', paymentConfirmedAt, paymentConfirmedBy: interaction.user.id },
       };
       await saveTicketData(interaction.guildId, interaction.channelId, updatedTicket);
-      const placingMessage = await interaction.channel.send({ embeds: [buildUberEatsPlacingOrderEmbed(interaction.guild, flow.customerTotal)] });
+      const placingMessage = await interaction.channel.send({ embeds: [buildUberEatsPlacingOrderEmbed(interaction.guild, flow.customerTotal)], components: buildUberEatsOrderPlacedStaffButton() });
       await saveTicketData(interaction.guildId, interaction.channelId, {
         ...updatedTicket,
         uberEatsFlow: { ...updatedTicket.uberEatsFlow, placingMessageId: placingMessage.id },
@@ -1555,14 +1556,12 @@ const uberEatsReviewHandler = {
   async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const context = await assertUberEatsCustomer(interaction, client, 'leave a review');
       const flow = context.ticketData.uberEatsFlow || {};
       if (flow.stage !== 'order_placed') return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The review button is available after the order is placed.' });
       const modal = new ModalBuilder().setCustomId('ubereats_review_modal').setTitle('Leave an Uber Eats Review');
       const reviewInput = new TextInputBuilder().setCustomId('review').setLabel('Your review').setStyle(TextInputStyle.Paragraph).setPlaceholder('Tell us how your GleeMart Uber Eats order went...').setRequired(true).setMaxLength(1000);
       modal.addComponents(new ActionRowBuilder().addComponents(reviewInput));
-      await interaction.editReply({ content: 'Opening the review form...' });
       await interaction.showModal(modal);
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_review' });
