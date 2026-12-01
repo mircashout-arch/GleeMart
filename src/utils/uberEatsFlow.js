@@ -69,7 +69,7 @@ export function buildScreenshotPromptEmbed(guild) {
     '',
     'Now continue to checkout in Uber Eats and send a **clear screenshot showing the final Total, fees, and taxes** in this ticket.',
     '',
-    'Do **not** place the order yet. GleeMart will read the checkout total from your screenshot and calculate your **60% OFF** price automatically.',
+    'Do **not** place the order yet. GleeMart will read the checkout total from your screenshot and calculate your **50% OFF** price automatically.',
   ].join('\n'));
 }
 
@@ -84,7 +84,7 @@ export function buildStaffReviewEmbed(guild, screenshotUrl = null) {
 export function buildPaymentResultEmbed(guild, finalTotal, customerTotal) {
   return buildUberEatsFlowEmbed(guild, 'GleeMart · Uber Eats Total', [
     '**Uber Eats Final Total:** $' + finalTotal.toFixed(2),
-    '**50% OFF:** 
+    '**50% OFF:** $' + (finalTotal * 0.5).toFixed(2),
     '**GleeMart Price / Amount You Pay:** $' + customerTotal.toFixed(2),
     '',
     '**Accepted Payment Methods:** ' + UBER_EATS_PAYMENT_METHODS,
@@ -110,7 +110,6 @@ export function buildUberEatsHourWaitButtons() {
     ),
   ];
 }
-
 
 export function buildUberEatsOrderPlacedStaffButton() {
   return [
@@ -149,112 +148,7 @@ export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
     'Open the group-order link you submitted and select **Unlock Your Group Order**. Continue with the items already in the group order until you reach checkout.',
     '',
     '**Then send a clear screenshot of the Uber Eats checkout page showing the final Total, fees, and taxes in this ticket.**',
-    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **60% OFF** price automatically.',
-  ].join('\n'));
-}
-
-export function extractFinalTotalFromOcr(text) {
-  const lines = String(text || '')
-    .replace(/\r/g, '')
-    .split('\n')
-    .map(line => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
-
-  const amountPattern = /(?:USD\s*)?\$?\s*(\d{1,4}(?:,\d{3})*(?:\.\d{2})?)/i;
-  const totalPattern = /\b(?:tota[l1i]|grand\s+tota[l1i])\b/i;
-  const candidates = [];
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const current = lines[i];
-    const next = lines[i + 1] || '';
-
-    if (!totalPattern.test(current)) continue;
-    if (/sub\s*tota[l1i]|total\s+(?:before|after)\s+(?:tax|discount|fees?)/i.test(current)) continue;
-
-    const sameLine = current.match(amountPattern);
-    if (sameLine) {
-      const amount = Number(sameLine[1].replace(/,/g, ''));
-      if (Number.isFinite(amount) && amount > 0 && amount < 10000) {
-        candidates.push({ amount, line: current });
-        continue;
-      }
-    }
-
-    const nextIsAmountOnly = /^\s*(?:USD\s*)?\$?\s*\d{1,4}(?:,\d{3})*(?:\.\d{2})?\s*$/.test(next);
-    if (nextIsAmountOnly) {
-      const amount = Number(next.replace(/[^0-9.]/g, ''));
-      if (Number.isFinite(amount) && amount > 0 && amount < 10000) {
-        candidates.push({ amount, line: current + ' ' + next });
-      }
-    }
-  }
-
-  if (candidates.length === 0) return null;
-
-  const candidate = candidates[candidates.length - 1];
-  return {
-    amount: Math.round(candidate.amount * 100) / 100,
-    sourceLine: candidate.line,
-  };
-}
-
-export async function ocrImageUrl(imageUrl) {
-  const apiKey = process.env.OCR_SPACE_API_KEY || 'helloworld';
-  const body = new URLSearchParams({
-    url: imageUrl,
-    language: 'auto',
-    OCREngine: '2',
-    isTable: 'true',
-    scale: 'true',
-    detectOrientation: 'true',
-    isOverlayRequired: 'false',
-  });
-
-  const response = await fetch('https://api.ocr.space/parse/image', {
-    method: 'POST',
-    headers: { apikey: apiKey, 'content-type': 'application/x-www-form-urlencoded' },
-    body,
-    signal: AbortSignal.timeout(30000),
-  });
-
-  if (!response.ok) throw new Error('OCR service returned HTTP ' + response.status);
-
-  const data = await response.json();
-  if (data.IsErroredOnProcessing) {
-    const details = Array.isArray(data.ErrorMessage) ? data.ErrorMessage.join('; ') : String(data.ErrorMessage || data.ErrorDetails || 'Unknown OCR error');
-    throw new Error(details);
-  }
-
-  const text = Array.isArray(data.ParsedResults) ? data.ParsedResults.map(result => result?.ParsedText || '').join('\n') : '';
-  if (!text.trim()) throw new Error('OCR returned no readable text');
-  return text;
-}
- + (finalTotal * 0.5).toFixed(2),
-    '**GleeMart Price / Amount You Pay:** $' + customerTotal.toFixed(2),
-    '',
-    '**Accepted Payment Methods:** ' + UBER_EATS_PAYMENT_METHODS,
-    '',
-    'GleeMart staff will provide the payment information through the accepted payment methods above. Please wait for staff to confirm the payment details before sending payment.',
-  ].join('\n'));
-}
-
-export function buildRetryScreenshotEmbed(guild) {
-  return buildUberEatsFlowEmbed(guild, 'Checkout Screenshot Could Not Be Verified', [
-    'I could not confidently identify the final **Total** from that screenshot.',
-    '',
-    'Please send a clearer Uber Eats checkout screenshot that shows the final **Total**, fees, and taxes. Do not type the total manually.',
-  ].join('\n'));
-}
-
-export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
-  return buildUberEatsFlowEmbed(guild, 'Group Order Received', [
-    'Your Uber Eats group-order link has been received. The cart is already attached to that group order.',
-    '',
-    '**Next Step**',
-    'Open the group-order link you submitted and select **Unlock Your Group Order**. Continue with the items already in the group order until you reach checkout.',
-    '',
-    '**Then send a clear screenshot of the Uber Eats checkout page showing the final Total, fees, and taxes in this ticket.**',
-    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **60% OFF** price automatically.',
+    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **50% OFF** price automatically.',
   ].join('\n'));
 }
 
@@ -364,112 +258,7 @@ export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
     'Open the group-order link you submitted and select **Unlock Your Group Order**. Continue with the items already in the group order until you reach checkout.',
     '',
     '**Then send a clear screenshot of the Uber Eats checkout page showing the final Total, fees, and taxes in this ticket.**',
-    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **60% OFF** price automatically.',
-  ].join('\n'));
-}
-
-export function extractFinalTotalFromOcr(text) {
-  const lines = String(text || '')
-    .replace(/\r/g, '')
-    .split('\n')
-    .map(line => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
-
-  const amountPattern = /(?:USD\s*)?\$?\s*(\d{1,4}(?:,\d{3})*(?:\.\d{2})?)/i;
-  const totalPattern = /\b(?:tota[l1i]|grand\s+tota[l1i])\b/i;
-  const candidates = [];
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const current = lines[i];
-    const next = lines[i + 1] || '';
-
-    if (!totalPattern.test(current)) continue;
-    if (/sub\s*tota[l1i]|total\s+(?:before|after)\s+(?:tax|discount|fees?)/i.test(current)) continue;
-
-    const sameLine = current.match(amountPattern);
-    if (sameLine) {
-      const amount = Number(sameLine[1].replace(/,/g, ''));
-      if (Number.isFinite(amount) && amount > 0 && amount < 10000) {
-        candidates.push({ amount, line: current });
-        continue;
-      }
-    }
-
-    const nextIsAmountOnly = /^\s*(?:USD\s*)?\$?\s*\d{1,4}(?:,\d{3})*(?:\.\d{2})?\s*$/.test(next);
-    if (nextIsAmountOnly) {
-      const amount = Number(next.replace(/[^0-9.]/g, ''));
-      if (Number.isFinite(amount) && amount > 0 && amount < 10000) {
-        candidates.push({ amount, line: current + ' ' + next });
-      }
-    }
-  }
-
-  if (candidates.length === 0) return null;
-
-  const candidate = candidates[candidates.length - 1];
-  return {
-    amount: Math.round(candidate.amount * 100) / 100,
-    sourceLine: candidate.line,
-  };
-}
-
-export async function ocrImageUrl(imageUrl) {
-  const apiKey = process.env.OCR_SPACE_API_KEY || 'helloworld';
-  const body = new URLSearchParams({
-    url: imageUrl,
-    language: 'auto',
-    OCREngine: '2',
-    isTable: 'true',
-    scale: 'true',
-    detectOrientation: 'true',
-    isOverlayRequired: 'false',
-  });
-
-  const response = await fetch('https://api.ocr.space/parse/image', {
-    method: 'POST',
-    headers: { apikey: apiKey, 'content-type': 'application/x-www-form-urlencoded' },
-    body,
-    signal: AbortSignal.timeout(30000),
-  });
-
-  if (!response.ok) throw new Error('OCR service returned HTTP ' + response.status);
-
-  const data = await response.json();
-  if (data.IsErroredOnProcessing) {
-    const details = Array.isArray(data.ErrorMessage) ? data.ErrorMessage.join('; ') : String(data.ErrorMessage || data.ErrorDetails || 'Unknown OCR error');
-    throw new Error(details);
-  }
-
-  const text = Array.isArray(data.ParsedResults) ? data.ParsedResults.map(result => result?.ParsedText || '').join('\n') : '';
-  if (!text.trim()) throw new Error('OCR returned no readable text');
-  return text;
-}
- + (finalTotal * 0.5).toFixed(2),
-    '**GleeMart Price / Amount You Pay:** $' + customerTotal.toFixed(2),
-    '',
-    '**Accepted Payment Methods:** ' + UBER_EATS_PAYMENT_METHODS,
-    '',
-    'GleeMart staff will provide the payment information through the accepted payment methods above. Please wait for staff to confirm the payment details before sending payment.',
-  ].join('\n'));
-}
-
-export function buildRetryScreenshotEmbed(guild) {
-  return buildUberEatsFlowEmbed(guild, 'Checkout Screenshot Could Not Be Verified', [
-    'I could not confidently identify the final **Total** from that screenshot.',
-    '',
-    'Please send a clearer Uber Eats checkout screenshot that shows the final **Total**, fees, and taxes. Do not type the total manually.',
-  ].join('\n'));
-}
-
-export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
-  return buildUberEatsFlowEmbed(guild, 'Group Order Received', [
-    'Your Uber Eats group-order link has been received. The cart is already attached to that group order.',
-    '',
-    '**Next Step**',
-    'Open the group-order link you submitted and select **Unlock Your Group Order**. Continue with the items already in the group order until you reach checkout.',
-    '',
-    '**Then send a clear screenshot of the Uber Eats checkout page showing the final Total, fees, and taxes in this ticket.**',
-    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **60% OFF** price automatically.',
+    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **50% OFF** price automatically.',
   ].join('\n'));
 }
 
@@ -576,112 +365,7 @@ export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
     'Open the group-order link you submitted and select **Unlock Your Group Order**. Continue with the items already in the group order until you reach checkout.',
     '',
     '**Then send a clear screenshot of the Uber Eats checkout page showing the final Total, fees, and taxes in this ticket.**',
-    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **60% OFF** price automatically.',
-  ].join('\n'));
-}
-
-export function extractFinalTotalFromOcr(text) {
-  const lines = String(text || '')
-    .replace(/\r/g, '')
-    .split('\n')
-    .map(line => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
-
-  const amountPattern = /(?:USD\s*)?\$?\s*(\d{1,4}(?:,\d{3})*(?:\.\d{2})?)/i;
-  const totalPattern = /\b(?:tota[l1i]|grand\s+tota[l1i])\b/i;
-  const candidates = [];
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const current = lines[i];
-    const next = lines[i + 1] || '';
-
-    if (!totalPattern.test(current)) continue;
-    if (/sub\s*tota[l1i]|total\s+(?:before|after)\s+(?:tax|discount|fees?)/i.test(current)) continue;
-
-    const sameLine = current.match(amountPattern);
-    if (sameLine) {
-      const amount = Number(sameLine[1].replace(/,/g, ''));
-      if (Number.isFinite(amount) && amount > 0 && amount < 10000) {
-        candidates.push({ amount, line: current });
-        continue;
-      }
-    }
-
-    const nextIsAmountOnly = /^\s*(?:USD\s*)?\$?\s*\d{1,4}(?:,\d{3})*(?:\.\d{2})?\s*$/.test(next);
-    if (nextIsAmountOnly) {
-      const amount = Number(next.replace(/[^0-9.]/g, ''));
-      if (Number.isFinite(amount) && amount > 0 && amount < 10000) {
-        candidates.push({ amount, line: current + ' ' + next });
-      }
-    }
-  }
-
-  if (candidates.length === 0) return null;
-
-  const candidate = candidates[candidates.length - 1];
-  return {
-    amount: Math.round(candidate.amount * 100) / 100,
-    sourceLine: candidate.line,
-  };
-}
-
-export async function ocrImageUrl(imageUrl) {
-  const apiKey = process.env.OCR_SPACE_API_KEY || 'helloworld';
-  const body = new URLSearchParams({
-    url: imageUrl,
-    language: 'auto',
-    OCREngine: '2',
-    isTable: 'true',
-    scale: 'true',
-    detectOrientation: 'true',
-    isOverlayRequired: 'false',
-  });
-
-  const response = await fetch('https://api.ocr.space/parse/image', {
-    method: 'POST',
-    headers: { apikey: apiKey, 'content-type': 'application/x-www-form-urlencoded' },
-    body,
-    signal: AbortSignal.timeout(30000),
-  });
-
-  if (!response.ok) throw new Error('OCR service returned HTTP ' + response.status);
-
-  const data = await response.json();
-  if (data.IsErroredOnProcessing) {
-    const details = Array.isArray(data.ErrorMessage) ? data.ErrorMessage.join('; ') : String(data.ErrorMessage || data.ErrorDetails || 'Unknown OCR error');
-    throw new Error(details);
-  }
-
-  const text = Array.isArray(data.ParsedResults) ? data.ParsedResults.map(result => result?.ParsedText || '').join('\n') : '';
-  if (!text.trim()) throw new Error('OCR returned no readable text');
-  return text;
-}
- + (finalTotal * 0.5).toFixed(2),
-    '**GleeMart Price / Amount You Pay:** $' + customerTotal.toFixed(2),
-    '',
-    '**Accepted Payment Methods:** ' + UBER_EATS_PAYMENT_METHODS,
-    '',
-    'GleeMart staff will provide the payment information through the accepted payment methods above. Please wait for staff to confirm the payment details before sending payment.',
-  ].join('\n'));
-}
-
-export function buildRetryScreenshotEmbed(guild) {
-  return buildUberEatsFlowEmbed(guild, 'Checkout Screenshot Could Not Be Verified', [
-    'I could not confidently identify the final **Total** from that screenshot.',
-    '',
-    'Please send a clearer Uber Eats checkout screenshot that shows the final **Total**, fees, and taxes. Do not type the total manually.',
-  ].join('\n'));
-}
-
-export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
-  return buildUberEatsFlowEmbed(guild, 'Group Order Received', [
-    'Your Uber Eats group-order link has been received. The cart is already attached to that group order.',
-    '',
-    '**Next Step**',
-    'Open the group-order link you submitted and select **Unlock Your Group Order**. Continue with the items already in the group order until you reach checkout.',
-    '',
-    '**Then send a clear screenshot of the Uber Eats checkout page showing the final Total, fees, and taxes in this ticket.**',
-    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **60% OFF** price automatically.',
+    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **50% OFF** price automatically.',
   ].join('\n'));
 }
 
@@ -778,112 +462,7 @@ export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
     'Open the group-order link you submitted and select **Unlock Your Group Order**. Continue with the items already in the group order until you reach checkout.',
     '',
     '**Then send a clear screenshot of the Uber Eats checkout page showing the final Total, fees, and taxes in this ticket.**',
-    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **60% OFF** price automatically.',
-  ].join('\n'));
-}
-
-export function extractFinalTotalFromOcr(text) {
-  const lines = String(text || '')
-    .replace(/\r/g, '')
-    .split('\n')
-    .map(line => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
-
-  const amountPattern = /(?:USD\s*)?\$?\s*(\d{1,4}(?:,\d{3})*(?:\.\d{2})?)/i;
-  const totalPattern = /\b(?:tota[l1i]|grand\s+tota[l1i])\b/i;
-  const candidates = [];
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const current = lines[i];
-    const next = lines[i + 1] || '';
-
-    if (!totalPattern.test(current)) continue;
-    if (/sub\s*tota[l1i]|total\s+(?:before|after)\s+(?:tax|discount|fees?)/i.test(current)) continue;
-
-    const sameLine = current.match(amountPattern);
-    if (sameLine) {
-      const amount = Number(sameLine[1].replace(/,/g, ''));
-      if (Number.isFinite(amount) && amount > 0 && amount < 10000) {
-        candidates.push({ amount, line: current });
-        continue;
-      }
-    }
-
-    const nextIsAmountOnly = /^\s*(?:USD\s*)?\$?\s*\d{1,4}(?:,\d{3})*(?:\.\d{2})?\s*$/.test(next);
-    if (nextIsAmountOnly) {
-      const amount = Number(next.replace(/[^0-9.]/g, ''));
-      if (Number.isFinite(amount) && amount > 0 && amount < 10000) {
-        candidates.push({ amount, line: current + ' ' + next });
-      }
-    }
-  }
-
-  if (candidates.length === 0) return null;
-
-  const candidate = candidates[candidates.length - 1];
-  return {
-    amount: Math.round(candidate.amount * 100) / 100,
-    sourceLine: candidate.line,
-  };
-}
-
-export async function ocrImageUrl(imageUrl) {
-  const apiKey = process.env.OCR_SPACE_API_KEY || 'helloworld';
-  const body = new URLSearchParams({
-    url: imageUrl,
-    language: 'auto',
-    OCREngine: '2',
-    isTable: 'true',
-    scale: 'true',
-    detectOrientation: 'true',
-    isOverlayRequired: 'false',
-  });
-
-  const response = await fetch('https://api.ocr.space/parse/image', {
-    method: 'POST',
-    headers: { apikey: apiKey, 'content-type': 'application/x-www-form-urlencoded' },
-    body,
-    signal: AbortSignal.timeout(30000),
-  });
-
-  if (!response.ok) throw new Error('OCR service returned HTTP ' + response.status);
-
-  const data = await response.json();
-  if (data.IsErroredOnProcessing) {
-    const details = Array.isArray(data.ErrorMessage) ? data.ErrorMessage.join('; ') : String(data.ErrorMessage || data.ErrorDetails || 'Unknown OCR error');
-    throw new Error(details);
-  }
-
-  const text = Array.isArray(data.ParsedResults) ? data.ParsedResults.map(result => result?.ParsedText || '').join('\n') : '';
-  if (!text.trim()) throw new Error('OCR returned no readable text');
-  return text;
-}
- + (finalTotal * 0.5).toFixed(2),
-    '**GleeMart Price / Amount You Pay:** $' + customerTotal.toFixed(2),
-    '',
-    '**Accepted Payment Methods:** ' + UBER_EATS_PAYMENT_METHODS,
-    '',
-    'GleeMart staff will provide the payment information through the accepted payment methods above. Please wait for staff to confirm the payment details before sending payment.',
-  ].join('\n'));
-}
-
-export function buildRetryScreenshotEmbed(guild) {
-  return buildUberEatsFlowEmbed(guild, 'Checkout Screenshot Could Not Be Verified', [
-    'I could not confidently identify the final **Total** from that screenshot.',
-    '',
-    'Please send a clearer Uber Eats checkout screenshot that shows the final **Total**, fees, and taxes. Do not type the total manually.',
-  ].join('\n'));
-}
-
-export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
-  return buildUberEatsFlowEmbed(guild, 'Group Order Received', [
-    'Your Uber Eats group-order link has been received. The cart is already attached to that group order.',
-    '',
-    '**Next Step**',
-    'Open the group-order link you submitted and select **Unlock Your Group Order**. Continue with the items already in the group order until you reach checkout.',
-    '',
-    '**Then send a clear screenshot of the Uber Eats checkout page showing the final Total, fees, and taxes in this ticket.**',
-    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **60% OFF** price automatically.',
+    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **50% OFF** price automatically.',
   ].join('\n'));
 }
 
@@ -994,112 +573,7 @@ export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
     'Open the group-order link you submitted and select **Unlock Your Group Order**. Continue with the items already in the group order until you reach checkout.',
     '',
     '**Then send a clear screenshot of the Uber Eats checkout page showing the final Total, fees, and taxes in this ticket.**',
-    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **60% OFF** price automatically.',
-  ].join('\n'));
-}
-
-export function extractFinalTotalFromOcr(text) {
-  const lines = String(text || '')
-    .replace(/\r/g, '')
-    .split('\n')
-    .map(line => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
-
-  const amountPattern = /(?:USD\s*)?\$?\s*(\d{1,4}(?:,\d{3})*(?:\.\d{2})?)/i;
-  const totalPattern = /\b(?:tota[l1i]|grand\s+tota[l1i])\b/i;
-  const candidates = [];
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const current = lines[i];
-    const next = lines[i + 1] || '';
-
-    if (!totalPattern.test(current)) continue;
-    if (/sub\s*tota[l1i]|total\s+(?:before|after)\s+(?:tax|discount|fees?)/i.test(current)) continue;
-
-    const sameLine = current.match(amountPattern);
-    if (sameLine) {
-      const amount = Number(sameLine[1].replace(/,/g, ''));
-      if (Number.isFinite(amount) && amount > 0 && amount < 10000) {
-        candidates.push({ amount, line: current });
-        continue;
-      }
-    }
-
-    const nextIsAmountOnly = /^\s*(?:USD\s*)?\$?\s*\d{1,4}(?:,\d{3})*(?:\.\d{2})?\s*$/.test(next);
-    if (nextIsAmountOnly) {
-      const amount = Number(next.replace(/[^0-9.]/g, ''));
-      if (Number.isFinite(amount) && amount > 0 && amount < 10000) {
-        candidates.push({ amount, line: current + ' ' + next });
-      }
-    }
-  }
-
-  if (candidates.length === 0) return null;
-
-  const candidate = candidates[candidates.length - 1];
-  return {
-    amount: Math.round(candidate.amount * 100) / 100,
-    sourceLine: candidate.line,
-  };
-}
-
-export async function ocrImageUrl(imageUrl) {
-  const apiKey = process.env.OCR_SPACE_API_KEY || 'helloworld';
-  const body = new URLSearchParams({
-    url: imageUrl,
-    language: 'auto',
-    OCREngine: '2',
-    isTable: 'true',
-    scale: 'true',
-    detectOrientation: 'true',
-    isOverlayRequired: 'false',
-  });
-
-  const response = await fetch('https://api.ocr.space/parse/image', {
-    method: 'POST',
-    headers: { apikey: apiKey, 'content-type': 'application/x-www-form-urlencoded' },
-    body,
-    signal: AbortSignal.timeout(30000),
-  });
-
-  if (!response.ok) throw new Error('OCR service returned HTTP ' + response.status);
-
-  const data = await response.json();
-  if (data.IsErroredOnProcessing) {
-    const details = Array.isArray(data.ErrorMessage) ? data.ErrorMessage.join('; ') : String(data.ErrorMessage || data.ErrorDetails || 'Unknown OCR error');
-    throw new Error(details);
-  }
-
-  const text = Array.isArray(data.ParsedResults) ? data.ParsedResults.map(result => result?.ParsedText || '').join('\n') : '';
-  if (!text.trim()) throw new Error('OCR returned no readable text');
-  return text;
-}
- + (finalTotal * 0.5).toFixed(2),
-    '**GleeMart Price / Amount You Pay:** $' + customerTotal.toFixed(2),
-    '',
-    '**Accepted Payment Methods:** ' + UBER_EATS_PAYMENT_METHODS,
-    '',
-    'GleeMart staff will provide the payment information through the accepted payment methods above. Please wait for staff to confirm the payment details before sending payment.',
-  ].join('\n'));
-}
-
-export function buildRetryScreenshotEmbed(guild) {
-  return buildUberEatsFlowEmbed(guild, 'Checkout Screenshot Could Not Be Verified', [
-    'I could not confidently identify the final **Total** from that screenshot.',
-    '',
-    'Please send a clearer Uber Eats checkout screenshot that shows the final **Total**, fees, and taxes. Do not type the total manually.',
-  ].join('\n'));
-}
-
-export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
-  return buildUberEatsFlowEmbed(guild, 'Group Order Received', [
-    'Your Uber Eats group-order link has been received. The cart is already attached to that group order.',
-    '',
-    '**Next Step**',
-    'Open the group-order link you submitted and select **Unlock Your Group Order**. Continue with the items already in the group order until you reach checkout.',
-    '',
-    '**Then send a clear screenshot of the Uber Eats checkout page showing the final Total, fees, and taxes in this ticket.**',
-    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **60% OFF** price automatically.',
+    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **50% OFF** price automatically.',
   ].join('\n'));
 }
 
