@@ -488,7 +488,7 @@ const uberEatsDeliveryDetailButtonHandler = {
           refreshed.restaurantName || 'Not provided',
           '📍 **Delivery Address**',
           refreshed.deliveryAddress || 'Not provided',
-        ].join('\\n'));
+        ].join('\n'));
         await interaction.channel.send({
           embeds: [embed],
           components: [new ActionRowBuilder().addComponents(
@@ -677,7 +677,7 @@ const uberEatsScreenshotExamplesHandler = {
           '❌ **Not enough:** an item list, cart screen, or **Subtotal** without the final Total.',
           '',
           'Stop before placing or paying for the order. Upload the screenshot directly in this ticket; no text reply is needed.',
-        ].join('\\n'))],
+        ].join('\n'))],
       });
       await interaction.editReply({ content: 'Screenshot examples and requirements were posted in this ticket.' });
     } catch (error) {
