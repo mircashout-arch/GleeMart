@@ -43,6 +43,27 @@ export default {
   name: Events.MessageCreate,
   async execute(message, client) {
     try {
+      // Temporary production diagnostic for the Uber Eats screenshot failure.
+      // Log attachment/ticket messages before any event-level early return so
+      // we can distinguish a missing gateway event from handler rejection.
+      const diagnosticChannelName = String(message.channel?.name || '').toLowerCase();
+      if (message.guild && !message.author?.bot &&
+          (Boolean(message.attachments?.size) || diagnosticChannelName.startsWith('ticket-'))) {
+        const diagnosticRoleId = '1576393151680225290';
+        logger.warn('MESSAGE_CREATE_UBEREATS_DIAGNOSTIC:', {
+          guildId: message.guild.id,
+          channelId: message.channel?.id || null,
+          channelName: diagnosticChannelName || null,
+          userId: message.author?.id || null,
+          authorIsBot: Boolean(message.author?.bot),
+          attachmentCount: message.attachments?.size || 0,
+          memberAvailable: Boolean(message.member),
+          roleCacheAvailable: Boolean(message.member?.roles?.cache),
+          hasCustomerRole: Boolean(message.member?.roles?.cache?.has(diagnosticRoleId)),
+          requiredRoleId: diagnosticRoleId,
+        });
+      }
+
       if (message.author.bot || !message.guild) return;
 
       logger.debug(`Message received from ${message.author.tag}: ${message.content}`);
