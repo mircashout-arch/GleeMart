@@ -281,11 +281,11 @@ async function handleUberEatsCheckoutFlow(message) {
   try {
     const ticketData = await getTicketData(message.guild.id, message.channel.id);
     const flow = ticketData?.uberEatsFlow;
-    if (!flow || ticketData.userId !== message.author.id) return false;
-    // The screenshot is the customer's next action after submitting the group
-    // link. Do not let a stale/missed stage value silently swallow the upload.
-    if (!flow.groupLink || flow.screenshotUrl) return false;
-    if (!['awaiting_screenshot', 'staff_review'].includes(flow.stage)) return false;
+    // Once an Uber Eats group link exists, the ticket is eligible to process
+    // the customer's checkout screenshot. Do not rely on the stage field or a
+    // prior screenshotUrl because older tickets can have stale flow state.
+    if (!flow?.groupLink) return false;
+    if (ticketData.userId !== message.author.id) return false;
 
     const imageAttachment = [...message.attachments.values()].find((attachment) => {
       const contentType = String(attachment.contentType || '').toLowerCase();
