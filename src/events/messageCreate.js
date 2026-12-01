@@ -21,7 +21,9 @@ import {
   buildPaymentResultEmbed,
   buildStaffReviewEmbed,
   buildStaffCheckoutReviewEmbed,
+  buildGroupLinkReceivedEmbed,
   buildStaffReviewButtons,
+  buildUnlockButtons,
   extractCheckoutDetailsFromOcr,
   buildRetryScreenshotEmbed,
   ocrImageUrl,
@@ -317,6 +319,11 @@ async function handleUberEatsCheckoutFlow(message) {
     });
 
     await processingMessage.delete().catch(() => {});
+
+    await message.channel.send({
+      embeds: [buildGroupLinkReceivedEmbed(message.guild, flow.groupLink)],
+      components: buildUnlockButtons(),
+    });
 
     await message.channel.send({
       embeds: [buildStaffReviewEmbed(message.guild, imageAttachment.url, {
