@@ -556,28 +556,6 @@ const uberEatsSaveCreditHandler = {
   },
 };
 
-const uberEatsStaffDeclineHandler = {
-  name: 'ubereats_staff_decline',
-  async execute(interaction, client) {
-    try {
-      if (!(await ensureGuildContext(interaction))) return;
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-      const context = await assertTicketPermission(interaction, client, 'decline the cart', {}, 5000);
-      const flow = context.ticketData.uberEatsFlow || {};
-      await saveTicketData(interaction.guildId, interaction.channelId, {
-        ...context.ticketData,
-        uberEatsFlow: { ...flow, stage: 'declined', cartDeclinedAt: new Date().toISOString(), cartDeclinedBy: interaction.user.id },
-      });
-      await interaction.channel.send({
-        embeds: [buildUberEatsFlowEmbed(interaction.guild, 'Cart Declined', 'GleeMart staff declined the submitted checkout details. Staff will explain what needs to be corrected in this ticket.')],
-      });
-      await interaction.editReply({ content: 'Cart marked as declined.' });
-    } catch (error) {
-      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_staff_decline' });
-    }
-  },
-};
-
 const uberEatsOrderPlacedHandler = {
   name: 'ubereats_order_placed',
   async execute(interaction, client) {
