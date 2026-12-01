@@ -293,8 +293,9 @@ async function handleUberEatsCheckoutFlow(message) {
     // This is important because old tickets and renamed/moved categories can
     // have valid customer messages but incomplete ticket metadata.
     let hasUberEatsScreenshotPrompt = false;
+    let recentMessages = [];
     try {
-      const recentMessages = await message.channel.messages.fetch({ limit: 20 });
+      recentMessages = await message.channel.messages.fetch({ limit: 20 });
       hasUberEatsScreenshotPrompt = recentMessages.some((candidate) =>
         candidate.author?.bot
         && candidate.id !== message.id
@@ -332,22 +333,56 @@ async function handleUberEatsCheckoutFlow(message) {
 
     const authorId = String(message.author.id);
     const ticketOwnerId = ticketData?.userId ? String(ticketData.userId) : null;
-    const isTicketOwner = ticketOwnerId === authorId;
     const flow = ticketData?.uberEatsFlow || {};
 
+    // The screenshot prompt itself is the authoritative marker for this step.
+    // Do NOT require the database ticket record to be available here: an
+    // attachment can arrive while ticket persistence is slow or stale.
+    //
+    // When the prompt is present, identify the customer directly from the
+    // prompt embed's <@USER_ID> mention. This keeps staff attachments from
+    // triggering while removing the DB lookup from the critical trigger path.
+    let promptCustomerId = null;
+    if (hasUberEatsScreenshotPrompt) {
+      try {
+        const promptMessage = recentMessages.find((candidate) =>
+          candidate.author?.bot
+          && candidate.id !== message.id
+          && candidate.createdTimestamp < message.createdTimestamp
+          && candidate.embeds?.some((embed) => {
+            const title = String(embed.title || '').trim();
+            return title === '📝 Send a Picture of Your Totals'
+              || title.includes('Send a Picture of Your Totals');
+          })
+        );
+        const promptText = promptMessage?.embeds
+          ?.map((embed) => [embed.title, embed.description, ...(embed.fields || []).map((field) => field.value)]
+            .filter(Boolean)
+            .join(' '))
+          .join(' ') || '';
+        promptCustomerId = promptText.match(/<@!?([0-9]+)>/)?.[1] || null;
+      } catch (promptIdentityError) {
+        logger.warn('Could not identify Uber Eats customer from screenshot prompt:', {
+          error: promptIdentityError.message,
+          guildId: message.guild.id,
+          channelId: message.channel.id,
+        });
+      }
+    }
+
+    const isTicketOwner =
+      (ticketOwnerId === authorId)
+      || (promptCustomerId === authorId);
+
     // IMPORTANT: the image itself is NOT validated. At the checkout
-    // screenshot step, any photo/image attachment from the ticket customer
-    // is the trigger. It does not matter whether Discord reports PNG/JPEG,
-    // gives a filename, gives a MIME type, or whether OCR can read it.
+    // screenshot step, any attachment from the identified customer is the
+    // trigger. No MIME type, filename, OCR, or image-content validation.
     //
-    // The only identity/state checks are:
-    //   1. this is the customer who owns the ticket, and
-    //   2. this ticket is waiting for the checkout screenshot.
-    //
-    // Staff attachments must never trigger this customer transition.
+    // The prompt is authoritative for this step. The DB stage is only a
+    // fallback for tickets where the prompt history cannot be read.
     const isUberEatsScreenshot =
       isTicketOwner
-      && (flow.stage === 'awaiting_screenshot' || hasUberEatsScreenshotPrompt);
+      && (hasUberEatsScreenshotPrompt || flow.stage === 'awaiting_screenshot');
 
     if (!isUberEatsScreenshot) {
       logger.debug('Ignoring attachment outside Uber Eats customer screenshot step:', {
