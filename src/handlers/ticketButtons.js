@@ -292,7 +292,6 @@ const uberEatsFulfillmentHandler = {
   async execute(interaction, client, fulfillmentType) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const context = await assertUberEatsCustomer(interaction, client, 'choose pickup or delivery');
       if (!['pickup', 'delivery'].includes(fulfillmentType)) {
         return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please choose Pickup or Delivery.' });
@@ -360,7 +359,6 @@ const uberEatsFulfillmentHandler = {
         new ActionRowBuilder().addComponents(instructions),
       );
 
-      await interaction.editReply({ content: 'Enter your order details in the form that just opened.' });
       await interaction.showModal(modal);
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: `ubereats_${fulfillmentType}`, handler: 'ubereats_fulfillment_choice' });
