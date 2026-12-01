@@ -346,14 +346,13 @@ async function handleUberEatsCheckoutFlow(message) {
         && memberOverwrite.allow.has('SendMessages')
       );
 
-      const parentName = String(message.channel.parent?.name || '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, '');
-      const isUberEatsCategory = parentName.includes('ubereats');
-
-      isUberEatsCustomerScreenshot =
-        hasCustomerTicketPermissions
-        && (isUberEatsCategory || !ticketData);
+      // The screenshot prompt is the strongest Discord-side proof that this
+      // channel is currently waiting for an Uber Eats checkout screenshot.
+      // Do NOT require the parent category name here. The real server uses
+      // ticket channels whose category/channel naming can vary, and that
+      // category-name requirement was allowing the exact screenshot in the
+      // customer's ticket to fall through with no response.
+      isUberEatsCustomerScreenshot = hasCustomerTicketPermissions;
     }
 
     if (!isUberEatsCustomerScreenshot) return false;
