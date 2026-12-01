@@ -607,6 +607,10 @@ const uberEatsOrderPlacedModalHandler = {
       if (!parsed || !/^https?:$/i.test(parsed.protocol)) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please enter a valid tracking/order link.' });
       const updatedFlow = { ...flow, stage: 'order_placed', orderPlacedAt: new Date().toISOString(), orderPlacedBy: interaction.user.id, trackingLink };
       await saveTicketData(interaction.guildId, interaction.channelId, { ...context.ticketData, uberEatsFlow: updatedFlow });
+      if (flow.placingMessageId) {
+        const placingMessage = await interaction.channel.messages.fetch(flow.placingMessageId).catch(() => null);
+        await placingMessage?.edit({ components: [] }).catch(() => null);
+      }
       await interaction.channel.send({ content: '<@' + context.ticketData.userId + '>', allowedMentions: { users: [context.ticketData.userId] }, embeds: [buildUberEatsOrderPlacedEmbed(interaction.guild, flow.customerTotal)], components: buildUberEatsOrderPlacedButtons(trackingLink) });
       const proofChannel = await getGmChannel(client, interaction.guild, 'proof');
       if (proofChannel?.isTextBased()) await proofChannel.send({ embeds: [buildUberEatsProofEmbed(interaction.guild, { ...flow, userId: context.ticketData.userId }, trackingLink)] }).catch((error) => logger.warn('Could not post Uber Eats proof:', { error: error.message }));
