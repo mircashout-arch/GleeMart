@@ -55,6 +55,29 @@ function memberMayPostLinks(member, staffBoundary) {
 export async function enforceLinkPolicy(message, client) {
   if (!message?.guild || message.author?.bot) return false;
 
+  // Uber Eats customer group-order links are part of the ticket workflow.
+  // They must be allowed through the global link filter so the Uber Eats
+  // ticket handler can process Step 1. Only allow them when this is a valid
+  // Uber Eats ticket waiting for the customer's group link.
+  try {
+    const { getTicketData } = await import('../utils/database.js');
+    const ticketData = await getTicketData(message.guild.id, message.channel.id);
+    const uberEatsFlow = ticketData?.uberEatsFlow;
+    if (
+      uberEatsFlow?.stage === 'awaiting_group_link' &&
+      typeof message.content === 'string' &&
+      /(?:https?:\/\/)?(?:www\.)?ubereats\.com\//i.test(message.content)
+    ) {
+      return false;
+    }
+  } catch (error) {
+    logger.warn('Could not check Uber Eats ticket link exception:', {
+      guildId: message.guild.id,
+      channelId: message.channel.id,
+      error: error.message,
+    });
+  }
+
   const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
   if (!member) return false;
 
