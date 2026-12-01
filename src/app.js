@@ -91,8 +91,6 @@ class TitanBot extends Client {
       initializeMusic(this);
       
       this.once('ready', async () => {
-        this.user?.setPresence({ status: 'dnd' });
-
         for (const guild of this.guilds.cache.values()) {
           try {
             const state = await getState(this, guild.id);
