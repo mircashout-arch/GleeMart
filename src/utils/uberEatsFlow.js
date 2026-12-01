@@ -75,8 +75,8 @@ export function buildScreenshotHelpEmbed(guild) {
 }
 
 export function buildScreenshotPromptEmbed(guild) {
-  return buildUberEatsFlowEmbed(guild, 'Step 3 — Send your checkout screenshot', [
-    'After unlocking, continue to checkout and send a **clear screenshot showing the final Total, fees, and taxes**.',
+  return buildUberEatsFlowEmbed(guild, 'Step 2 — Send your checkout screenshot', [
+    'Continue to checkout and send a **clear screenshot showing the final Total, fees, and taxes**.',
     'GleeMart will read the total automatically and calculate your **50% OFF** price.',
   ].join('\n'));
 }
@@ -153,7 +153,7 @@ export function buildRetryScreenshotEmbed(guild) {
 }
 
 export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
-  return buildUberEatsFlowEmbed(guild, 'Step 2 — Unlock Your Group Order', [
+  return buildUberEatsFlowEmbed(guild, 'Step 3 — Unlock Your Group Order', [
     'The group link already contains your cart. You do **not** need to build another order.',
     'Open the group-order link and select **Unlock Your Group Order**. Return to this ticket and press **I Unlocked My Group Order**.',
   ].join('\n'));
