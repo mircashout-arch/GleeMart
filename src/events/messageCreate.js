@@ -483,30 +483,38 @@ async function handleUberEatsCheckoutFlow(message) {
     const finalTotal = extracted?.amount || null;
     const customerTotal = finalTotal == null ? null : Math.round(finalTotal * 0.5 * 100) / 100;
 
-    if (ticketData) {
-      try {
-        await saveTicketData(message.guild.id, message.channel.id, {
-          ...ticketData,
-          uberEatsFlow: {
-            ...flow,
-            stage: 'awaiting_unlock',
-            screenshotUrl: attachment.url,
-            screenshotSubmittedAt: new Date().toISOString(),
-            ...(finalTotal == null ? {} : {
-              finalTotal,
-              customerTotal,
-              calculatedAt: new Date().toISOString(),
-            }),
-            checkoutDetails: finalCheckoutDetails,
-          },
-        });
-      } catch (saveError) {
-        logger.error('Could not save Uber Eats checkout screenshot state:', {
-          error: saveError.message,
-          guildId: message.guild.id,
-          channelId: message.channel.id,
-        });
-      }
+    const flowOwnerData = ticketData || {
+      id: message.channel.id,
+      guildId: message.guild.id,
+      userId: authorId,
+      status: 'open',
+      createdAt: new Date().toISOString(),
+      reason: 'Uber Eats delivery order',
+    };
+
+    try {
+      await saveTicketData(message.guild.id, message.channel.id, {
+        ...flowOwnerData,
+        userId: authorId,
+        uberEatsFlow: {
+          ...flow,
+          stage: 'awaiting_unlock',
+          screenshotUrl: attachment.url,
+          screenshotSubmittedAt: new Date().toISOString(),
+          ...(finalTotal == null ? {} : {
+            finalTotal,
+            customerTotal,
+            calculatedAt: new Date().toISOString(),
+          }),
+          checkoutDetails: finalCheckoutDetails,
+        },
+      });
+    } catch (saveError) {
+      logger.error('Could not save Uber Eats checkout screenshot state:', {
+        error: saveError.message,
+        guildId: message.guild.id,
+        channelId: message.channel.id,
+      });
     }
 
     return unlockStepSent;
