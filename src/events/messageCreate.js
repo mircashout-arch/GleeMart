@@ -287,14 +287,10 @@ async function handleUberEatsCheckoutFlow(message) {
     if (!flow?.groupLink) return false;
     if (String(ticketData.userId) !== String(message.author.id)) return false;
 
-    const imageAttachment = [...message.attachments.values()].find((attachment) => {
-      const contentType = String(attachment.contentType || '').toLowerCase();
-      const name = String(attachment.name || '').toLowerCase();
-      const url = String(attachment.url || '').toLowerCase();
-      return contentType.startsWith('image/') ||
-        /\.(png|jpe?g|webp|gif|heic|heif)(?:\?|$)/i.test(name) ||
-        /\.(png|jpe?g|webp|gif|heic|heif)(?:\?|$)/i.test(url);
-    });
+    // Discord can omit or vary attachment contentType/filename metadata.
+    // In the customer's active Uber Eats checkout stage, the first attachment
+    // is the submitted checkout screenshot. Do not reject it based on metadata.
+    const imageAttachment = [...message.attachments.values()][0];
     if (!imageAttachment) return false;
 
     logger.info('Uber Eats checkout screenshot received:', {
