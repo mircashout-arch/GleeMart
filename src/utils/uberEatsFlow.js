@@ -164,7 +164,7 @@ export function buildScreenshotHelpEmbed(guild) {
 
 export function buildScreenshotPromptEmbed(guild, details = {}) {
   return buildUberEatsFlowEmbed(guild, '📝 Send a Picture of Your Totals', [
-    '**Step 3 of 6 · Cart & Checkout Total** ▰▰▰▱▱▱',
+    '**Step 4 of 6 · Unlock Group Order** ▰▰▰▰▱▱',
     '',
     '1. Open **Go to checkout** in Uber Eats. **Stop before placing or paying.**',
     '2. Screenshot your **CHECKOUT totals: Total, fees and taxes** — items or Subtotal alone aren’t enough.',
