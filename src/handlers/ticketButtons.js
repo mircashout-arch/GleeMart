@@ -659,6 +659,30 @@ const uberEatsGroupUnlockHelpHandler = {
   },
 };
 
+const uberEatsScreenshotExamplesHandler = {
+  name: 'ubereats_screenshot_examples',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await assertUberEatsCustomer(interaction, client, 'view screenshot examples');
+      await interaction.channel.send({
+        embeds: [buildUberEatsFlowEmbed(interaction.guild, '📸 Screenshot Examples', [
+          '**Your screenshot must show the Uber Eats checkout screen.**',
+          '',
+          '✅ **Good:** the final **Total**, **fees**, and **taxes** are visible together.',
+          '❌ **Not enough:** an item list, cart screen, or **Subtotal** without the final Total.',
+          '',
+          'Stop before placing or paying for the order. Upload the screenshot directly in this ticket; no text reply is needed.',
+        ].join('\\n'))],
+      });
+      await interaction.editReply({ content: 'Screenshot examples and requirements were posted in this ticket.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: 'ubereats_screenshot_examples', handler: 'ubereats_screenshot_examples' });
+    }
+  },
+};
+
 const uberEatsScreenshotHelpHandler = {
   name: 'ubereats_screenshot_help',
   async execute(interaction, client) {
@@ -1419,6 +1443,7 @@ export {
   uberEatsGroupLinkModalHandler,
   uberEatsGroupUnlockHandler,
   uberEatsGroupUnlockHelpHandler,
+  uberEatsScreenshotExamplesHandler,
   uberEatsScreenshotHelpHandler,
   uberEatsReviewHelpHandler,
   uberEatsStaffVerifyHandler,
