@@ -524,15 +524,39 @@ const uberEatsSaveCreditHandler = {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const context = await assertUberEatsCustomer(interaction, client, 'save the payment as credit');
       const flow = context.ticketData.uberEatsFlow || {};
-      if (!flow.customerTotal || !flow.paymentConfirmedAt || !['placing_order', 'waiting_longer'].includes(flow.stage)) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Credit cannot be saved for this order.' });
-      if (Date.now() - new Date(flow.paymentConfirmedAt).getTime() < 60 * 60 * 1000) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The credit option becomes available after the order has been waiting for 1 hour.' });
+      if (!flow.customerTotal || !flow.paymentConfirmedAt || !['placing_order', 'waiting_longer'].includes(flow.stage)) {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Credit cannot be saved for this order.' });
+      }
+      if (Date.now() - new Date(flow.paymentConfirmedAt).getTime() < 60 * 60 * 1000) {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The credit option becomes available after the order has been waiting for 1 hour.' });
+      }
       const amount = Number(flow.customerTotal);
       await updateState(client, interaction.guildId, (state) => {
         state.uberEatsCredits = state.uberEatsCredits || {};
         state.uberEatsCredits[interaction.user.id] = Math.round(((state.uberEatsCredits[interaction.user.id] || 0) + amount) * 100) / 100;
       });
-      await saveTicketData(interaction.guildId, interaction.channelId, { ...context.ticketData, uberEatsFlow: { ...flow, stage: 'credit_saved', creditSavedAt: new Date().toISOString(), creditAmount: amount } });
-      await interaction.channel.send({ content: '<@' + interaction.user.id + '>', allowedMentions: { users: [interaction.user.id] }, embeds: [buildUberEatsFlowEmbed(interaction.guild, '💳 Payment Saved as Credit', 'Your **
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        uberEatsFlow: {
+          ...flow,
+          stage: 'credit_saved',
+          creditSavedAt: new Date().toISOString(),
+          creditAmount: amount,
+        },
+      });
+      await interaction.channel.send({
+        content: '<@' + interaction.user.id + '>',
+        allowedMentions: { users: [interaction.user.id] },
+        embeds: [buildUberEatsFlowEmbed(interaction.guild, '💳 Payment Saved as Credit', 'Your **$' + amount.toFixed(2) + '** payment has been saved as GleeMart credit for a future Uber Eats order.')],
+      });
+      await interaction.editReply({ content: 'Saved $' + amount.toFixed(2) + ' as credit.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_save_credit' });
+    }
+  },
+};
+
+const uberEatsStaffDeclineHandler = {
   name: 'ubereats_staff_decline',
   async execute(interaction, client) {
     try {
@@ -549,7 +573,7 @@ const uberEatsSaveCreditHandler = {
       });
       await interaction.editReply({ content: 'Cart marked as declined.' });
     } catch (error) {
-      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_save_credit' });
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_staff_decline' });
     }
   },
 };
