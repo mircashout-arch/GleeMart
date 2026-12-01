@@ -22,6 +22,8 @@ import {
   buildStaffReviewButtons,
   buildUberEatsFlowEmbed,
   buildRetryScreenshotEmbed,
+} from '../utils/uberEatsFlow.js';
+import {
   buildUberEatsPaymentConfirmationButtons,
   buildUberEatsHourWaitButtons,
   buildUberEatsOrderPlacedButtons,
@@ -30,7 +32,7 @@ import {
   buildUberEatsPlacingOrderEmbed,
   buildUberEatsProofEmbed,
   buildUberEatsReviewEmbed,
-} from '../utils/uberEatsFlow.js';
+} from '../utils/uberEatsFlowExtras.js';
 
 function escapeHtml(text) {
   if (!text) return '';
