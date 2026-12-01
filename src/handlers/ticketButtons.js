@@ -392,7 +392,7 @@ const uberEatsGroupUnlockHandler = {
         ...context.ticketData,
         uberEatsFlow: {
           ...(context.ticketData.uberEatsFlow || {}),
-          stage: 'awaiting_screenshot',
+          stage: 'staff_review',
           unlockedAt: new Date().toISOString(),
         },
       });
