@@ -3,9 +3,9 @@ import { getGuildConfig } from '../../services/config/guildConfig.js';
 
 const RULES_TEXT = [
 '# 🚨 GLEEMART STAFF RULES',
-''
+'',
 '**These rules are mandatory for ALL staff. Failure to follow them may result in removal from staff.**',
-''
+'',
 '### 🎟️ TICKET PROCEDURE',
 '- **Claim the ticket** before handling the order. Do not have multiple staff members jumping into the same ticket. This is unprofessional and creates confusion for the customer.',
 '- Staff may have a maximum of **3 active tickets at a time**.',
@@ -13,48 +13,48 @@ const RULES_TEXT = [
 '- **Confirm the customer\'s order** before proceeding.',
 '- Make sure the customer follows **ALL required steps** in the ticket.',
 '- Customers must use the required **buttons** in the ticket when instructed. Do not skip the ticket process.',
-''
+'',
 '### 💰 PAYMENT POLICY',
 '🚨 **STRICT NO PAY ON PLACEMENT POLICY**',
-''
+'',
 '**Customers MUST pay BEFORE the order is placed.**',
-''
+'',
 'Never place an order first and expect the customer to pay afterward. If payment has not been received, **DO NOT place the order.**',
-''
+'',
 '### ⭐ VOUCHES',
 'Once an order is successfully completed, the customer **must be instructed to leave a vouch**.',
-''
+'',
 'Make sure the customer completes the vouch process before closing the ticket whenever applicable.',
-''
+'',
 '### 💵 COMMISSION FEE',
 'The current commission fee is **$4 per completed order.**',
-''
+'',
 'All completed orders are tracked by the owner to ensure the required commission is compensated for every order.',
-''
+'',
 'Commission must be paid through:',
 '- 💰 **Crypto**',
 '- 💳 **Zelle**',
 '- 💵 **Chime**',
-''
+'',
 '**This commission fee is NOT final.** It may be lowered in the future, but **until further notice, $4 is the required fee for every completed order.**',
-''
+'',
 '### 🚫 FREE ORDERS',
 'If a customer asks for a service **for free**, **DO NOT reply or negotiate.**',
-''
+'',
 '**Close the ticket.**',
-''
+'',
 '### ⛔ BYPASSING COMMISSION = BAN',
 '- Trying to go behind the owner\'s back to make a personal order with customers from GleeMart in order to **avoid the commission fee is strictly prohibited.**',
-''
+'',
 'This includes taking customers from the server and completing personal orders with them outside of the proper GleeMart process to avoid paying commission.',
-''
+'',
 '**Attempting to bypass the commission system will result in a BAN.**',
-''
+'',
 '### 📋 IMPORTANT',
 'The owner tracks completed orders and commissions. Staff are expected to follow the proper process on **every single order**.',
-''
+'',
 '**Do not skip steps. Do not bypass the system. Do not place unpaid orders. Do not interfere with another staff member\'s claimed ticket.**',
-''
+'',
 '📢 **New staff rules and updates will be posted soon.**',
 ].join('\n');
 
