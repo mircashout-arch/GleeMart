@@ -593,8 +593,13 @@ const uberEatsGroupLinkModalHandler = {
         },
       });
 
+      const savedFlow = ticketData.uberEatsFlow || {};
       await interaction.channel.send({
-        embeds: [buildScreenshotPromptEmbed(interaction.guild)],
+        embeds: [buildScreenshotPromptEmbed(interaction.guild, {
+          restaurantName: savedFlow.restaurantName,
+          deliveryAddress: savedFlow.deliveryAddress,
+          customerMention: `<@${ticketData.userId}>`,
+        })],
         components: buildScreenshotButtons(),
       });
       await interaction.editReply({ content: 'Step 1 complete. Step 2 has been posted in this ticket.' });
