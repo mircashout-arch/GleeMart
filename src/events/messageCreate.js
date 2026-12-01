@@ -325,7 +325,11 @@ async function handleUberEatsCheckoutFlow(message) {
       });
 
       await processingMessage.edit({
-        embeds: [buildPaymentResultEmbed(message.guild, finalTotal, customerTotal)],
+        embeds: [buildUberEatsFlowEmbed(
+          message.guild,
+          'Step 3 Complete · Checkout Screenshot Received',
+          'Your checkout screenshot was received successfully. Staff will now review the checkout details and continue the order process.',
+        )],
       });
 
       await message.channel.send({
