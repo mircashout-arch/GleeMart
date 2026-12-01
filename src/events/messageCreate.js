@@ -47,11 +47,14 @@ export default {
 
       logger.debug(`Message received from ${message.author.tag}: ${message.content}`);
 
-      const linkModerationProcessed = await enforceLinkPolicy(message, client);
-      if (linkModerationProcessed) return;
-
+      // Handle Uber Eats checkout screenshots before generic message middleware.
+      // The screenshot is the customer-facing trigger and must not be swallowed
+      // by link moderation or another message handler first.
       const uberEatsFlowProcessed = await handleUberEatsCheckoutFlow(message);
       if (uberEatsFlowProcessed) return;
+
+      const linkModerationProcessed = await enforceLinkPolicy(message, client);
+      if (linkModerationProcessed) return;
 
       const gleeMartProofProcessed = await handleProofMessage(message, client);
       if (gleeMartProofProcessed) return;
@@ -279,19 +282,54 @@ async function handleLeveling(message, client) {
 }
 async function handleUberEatsCheckoutFlow(message) {
   try {
-    const ticketData = await getTicketData(message.guild.id, message.channel.id);
-
-    // The screenshot itself is the trigger. The ticket owner is the only
-    // customer allowed to advance this flow. Do not require uberEatsFlow to
-    // already exist: older tickets can have the customer/order data saved
-    // without the flow object, and the screenshot must still advance them.
-    if (!ticketData?.userId) return false;
-    if (String(ticketData.userId) !== String(message.author.id)) return false;
-
-    const imageAttachment = [...message.attachments.values()][0];
+    // Only an actual image attachment can trigger this flow. Check the
+    // attachment before doing any database work so unrelated middleware
+    // cannot silently block the customer-facing transition.
+    const imageAttachment = [...message.attachments.values()].find((attachment) => {
+      const contentType = String(attachment.contentType || '').toLowerCase();
+      const name = String(attachment.name || '').toLowerCase();
+      return contentType.startsWith('image/')
+        || /\.(png|jpe?g|webp|gif|heic|heif|bmp)$/i.test(name);
+    });
     if (!imageAttachment) return false;
 
-    const flow = ticketData.uberEatsFlow || {};
+    const ticketData = await getTicketData(message.guild.id, message.channel.id).catch((error) => {
+      logger.warn('Could not load ticket data before Uber Eats screenshot handling:', {
+        error: error.message,
+        guildId: message.guild.id,
+        channelId: message.channel.id,
+      });
+      return null;
+    });
+
+    // Normal path: use the saved ticket owner. Fallback path: older/broken
+    // ticket records can still be identified by the customer's individual
+    // channel permission overwrite, preventing a missing database row from
+    // silently dropping the screenshot.
+    let isTicketOwner = Boolean(
+      ticketData?.userId
+      && String(ticketData.userId) === String(message.author.id)
+    );
+
+    if (!isTicketOwner && message.channel.parent?.name) {
+      const parentName = message.channel.parent.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+      const isUberEatsCategory = parentName === 'ubereats';
+
+      if (isUberEatsCategory) {
+        const memberOverwrite = message.channel.permissionOverwrites.cache.get(message.author.id);
+        isTicketOwner = Boolean(
+          memberOverwrite
+          && memberOverwrite.allow.has('ViewChannel')
+          && memberOverwrite.allow.has('SendMessages')
+        );
+      }
+    }
+
+    if (!isTicketOwner) return false;
+
+    const flow = ticketData?.uberEatsFlow || {};
 
     logger.info('Uber Eats checkout screenshot received:', {
       guildId: message.guild.id,
