@@ -302,7 +302,12 @@ async function handleUberEatsCheckoutFlow(message) {
       logger.warn('Uber Eats checkout OCR failed:', { error: ocrError.message, guildId: message.guild.id, channelId: message.channel.id });
     }
 
-    const checkoutDetails = extractCheckoutDetailsFromOcr(ocrText);
+    const ocrCheckoutDetails = extractCheckoutDetailsFromOcr(ocrText);
+    const checkoutDetails = {
+      restaurant: flow.restaurantName || ocrCheckoutDetails.restaurant,
+      address: flow.deliveryAddress || ocrCheckoutDetails.address,
+      phone: flow.phone && flow.phone !== 'Not provided' ? flow.phone : ocrCheckoutDetails.phone,
+    };
     const finalTotal = extracted?.amount || null;
     const customerTotal = finalTotal == null ? null : Math.round(finalTotal * 0.5 * 100) / 100;
 
@@ -321,7 +326,10 @@ async function handleUberEatsCheckoutFlow(message) {
     await processingMessage.delete().catch(() => {});
 
     await message.channel.send({
-      embeds: [buildGroupLinkReceivedEmbed(message.guild, flow.groupLink)],
+      embeds: [buildGroupLinkReceivedEmbed(message.guild, flow.groupLink, {
+        ...checkoutDetails,
+        customerMention: `<@${ticketData.userId}>`,
+      }, imageAttachment.url)],
       components: buildUnlockButtons(),
     });
 
