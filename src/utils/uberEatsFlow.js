@@ -164,7 +164,7 @@ export function buildScreenshotHelpEmbed(guild) {
 
 export function buildScreenshotPromptEmbed(guild, details = {}) {
   return buildUberEatsFlowEmbed(guild, '📝 Send a Picture of Your Totals', [
-    '**Step 4 of 6 · Unlock Group Order** ▰▰▰▰▱▱',
+    '**Step 3 of 6 · Cart & Checkout Total** ▰▰▰▱▱▱',
     '',
     '1. Open **Go to checkout** in Uber Eats. **Stop before placing or paying.**',
     '2. Screenshot your **CHECKOUT totals: Total, fees and taxes** — items or Subtotal alone aren’t enough.',
@@ -252,7 +252,7 @@ export function buildRetryScreenshotEmbed(guild) {
 
 export function buildGroupLinkReceivedEmbed(guild, groupLink = null, details = {}, screenshotUrl = null) {
   const embed = buildUberEatsFlowEmbed(guild, '✅ Unlock Your Group Order', [
-    '**Step 3 of 6 · Cart & Checkout Total** ▰▰▰▱▱▱',
+    '**Step 4 of 6 · Unlock Group Order** ▰▰▰▰▱▱',
     '',
     '**Screenshot saved. One last step:**',
     '1. Return to your Uber Eats group order and unlock it.',
