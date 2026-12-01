@@ -347,7 +347,7 @@ async function handleUberEatsCheckoutFlow(message) {
     // Staff attachments must never trigger this customer transition.
     const isUberEatsScreenshot =
       isTicketOwner
-      && flow.stage === 'awaiting_screenshot';
+      && (flow.stage === 'awaiting_screenshot' || hasUberEatsScreenshotPrompt);
 
     if (!isUberEatsScreenshot) {
       logger.debug('Ignoring attachment outside Uber Eats customer screenshot step:', {
