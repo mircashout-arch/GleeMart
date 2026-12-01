@@ -466,20 +466,15 @@ const uberEatsPaymentConfirmedHandler = {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const context = await assertTicketPermission(interaction, client, 'confirm that the customer payment was received', {}, 5000);
       const flow = context.ticketData.uberEatsFlow || {};
-      if (flow.stage !== 'verified') {
-        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Payment can only be confirmed after the cart has been verified and the customer has been given the payment amount.' });
-      }
+      if (flow.stage !== 'verified') return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Payment can only be confirmed after the cart has been verified and the customer has been given the payment amount.' });
       const paymentConfirmedAt = new Date().toISOString();
-      const updatedTicket = {
-        ...context.ticketData,
-        uberEatsFlow: { ...flow, stage: 'placing_order', paymentConfirmedAt, paymentConfirmedBy: interaction.user.id },
-      };
+      const updatedTicket = { ...context.ticketData, uberEatsFlow: { ...flow, stage: 'placing_order', paymentConfirmedAt, paymentConfirmedBy: interaction.user.id } };
       await saveTicketData(interaction.guildId, interaction.channelId, updatedTicket);
-      const placingMessage = await interaction.channel.send({ embeds: [buildUberEatsPlacingOrderEmbed(interaction.guild, flow.customerTotal)], components: buildUberEatsOrderPlacedStaffButton() });
-      await saveTicketData(interaction.guildId, interaction.channelId, {
-        ...updatedTicket,
-        uberEatsFlow: { ...updatedTicket.uberEatsFlow, placingMessageId: placingMessage.id },
+      const placingMessage = await interaction.channel.send({
+        embeds: [buildUberEatsPlacingOrderEmbed(interaction.guild, flow.customerTotal)],
+        components: buildUberEatsOrderPlacedStaffButton(),
       });
+      await saveTicketData(interaction.guildId, interaction.channelId, { ...updatedTicket, uberEatsFlow: { ...updatedTicket.uberEatsFlow, placingMessageId: placingMessage.id } });
       setTimeout(async () => {
         try {
           const latest = await getTicketData(interaction.guildId, interaction.channelId);
@@ -1589,7 +1584,7 @@ const uberEatsOrderPlacedModalHandler = {
       if (proofChannel?.isTextBased()) await proofChannel.send({ embeds: [buildUberEatsProofEmbed(interaction.guild, { ...flow, userId: context.ticketData.userId }, trackingLink)] }).catch((error) => logger.warn('Could not post Uber Eats proof:', { error: error.message }));
       await interaction.editReply({ content: 'Order marked placed. Tracking link posted to the customer and proof channel.' });
     } catch (error) {
-      await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_order_placed' });
+      await handleInteractionError(interaction, error, { type: 'modal', customId: interaction.customId, handler: 'ubereats_order_placed' });
     }
   },
 };
@@ -1612,7 +1607,7 @@ const uberEatsReviewModalHandler = {
       await saveTicketData(interaction.guildId, interaction.channelId, { ...context.ticketData, uberEatsFlow: { ...flow, reviewSubmittedAt: new Date().toISOString(), reviewText: review } });
       await interaction.editReply({ content: '⭐ Your review has been submitted. Thank you for ordering with GleeMart!' });
     } catch (error) {
-      await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_review' });
+      await handleInteractionError(interaction, error, { type: 'modal', customId: 'ubereats_review_modal', handler: 'ubereats_review' });
     }
   },
 };
