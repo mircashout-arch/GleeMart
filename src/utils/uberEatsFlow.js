@@ -177,7 +177,7 @@ export function buildScreenshotHelpEmbed(guild) {
   ].join('\n'));
 }
 
-export function buildScreenshotPromptEmbed(guild) {
+export function buildScreenshotPromptEmbed(guild, details = {}) {
   return buildUberEatsFlowEmbed(guild, '📝 Send a Picture of Your Totals', [
     '**Step 3 of 6 · Cart & Checkout Total** ▰▰▰▱▱▱',
     '',
@@ -186,7 +186,12 @@ export function buildScreenshotPromptEmbed(guild) {
     '3. Upload it here. **No reply is needed.** Then **unlock your group order**.',
     '',
     'Need a visual? Use **See Screenshot Examples**.',
-  ].join('\n'));
+  ].join('\n'))
+    .addFields(
+      { name: '🍽️ Restaurant', value: String(details.restaurant || details.restaurantName || 'Not provided'), inline: false },
+      { name: '📍 Delivery Address', value: String(details.address || details.deliveryAddress || 'Not provided'), inline: false },
+      { name: '👤 Customer', value: String(details.customerMention || 'Customer'), inline: false },
+    );
 }
 
 export function extractCheckoutDetailsFromOcr(text) {
