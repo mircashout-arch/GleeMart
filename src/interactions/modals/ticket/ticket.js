@@ -7,4 +7,4 @@ import {
   uberEatsReviewModalHandler,
 } from '../../../handlers/ticketButtons.js';
 
-export default [createTicketModalHandler, closeTicketModalHandler, uberEatsGroupLinkModalHandler, uberEatsOrderPlacedModalHandler, uberEatsReviewModalHandler];
+export default [createTicketModalHandler, closeTicketModalHandler, uberEatsGroupLinkModalHandler, uberEatsDeliveryDetailsModalHandler, uberEatsOrderPlacedModalHandler, uberEatsReviewModalHandler];
