@@ -624,8 +624,14 @@ const uberEatsGroupUnlockHandler = {
         },
       });
 
+      const updatedFlow = context.ticketData.uberEatsFlow || {};
       await interaction.channel.send({
-        embeds: [buildGroupLinkReceivedEmbed(interaction.guild, context.ticketData.uberEatsFlow?.groupLink)],
+        embeds: [buildGroupLinkReceivedEmbed(interaction.guild, updatedFlow.groupLink, {
+          restaurant: updatedFlow.restaurantName,
+          address: updatedFlow.deliveryAddress,
+          phone: updatedFlow.phone,
+          customerMention: `<@${context.ticketData.userId}>`,
+        }, updatedFlow.screenshotUrl)],
         components: buildUnlockButtons(),
       });
       await interaction.editReply({ content: 'Step 3 complete. Staff review is now available.' });
