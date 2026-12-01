@@ -20,7 +20,9 @@ import {
   buildUberEatsFlowEmbed,
   buildPaymentResultEmbed,
   buildStaffReviewEmbed,
+  buildStaffCheckoutReviewEmbed,
   buildStaffReviewButtons,
+  extractCheckoutDetailsFromOcr,
   buildRetryScreenshotEmbed,
   ocrImageUrl,
   extractFinalTotalFromOcr,
@@ -278,78 +280,58 @@ async function handleUberEatsCheckoutFlow(message) {
     const ticketData = await getTicketData(message.guild.id, message.channel.id);
     const flow = ticketData?.uberEatsFlow;
     if (!flow || ticketData.userId !== message.author.id) return false;
-
     if (flow.stage !== 'awaiting_screenshot') return false;
 
     const imageAttachment = [...message.attachments.values()].find((attachment) =>
       attachment.contentType?.startsWith('image/')
     );
-
     if (!imageAttachment) return false;
 
     const processingMessage = await message.channel.send({
-      embeds: [
-        buildUberEatsFlowEmbed(
-          message.guild,
-          'Checking Checkout Screenshot',
-          'GleeMart is reading the Uber Eats checkout screenshot for the final **Total**. Please do not send another screenshot while this one is being checked.',
-        ),
-      ],
+      embeds: [buildUberEatsFlowEmbed(message.guild, 'Reviewing Checkout Screenshot', 'GleeMart saved your checkout screenshot. Staff will review the cart details and checkout Total, fees and taxes.')],
     });
 
+    let ocrText = '';
+    let extracted = null;
     try {
-      const ocrText = await ocrImageUrl(imageAttachment.url);
-      const extracted = extractFinalTotalFromOcr(ocrText);
-
-      if (!extracted) {
-        await processingMessage.edit({
-          embeds: [buildRetryScreenshotEmbed(message.guild)],
-        });
-        return true;
-      }
-
-      const finalTotal = extracted.amount;
-      const customerTotal = Math.round(finalTotal * 0.5 * 100) / 100;
-
-      await saveTicketData(message.guild.id, message.channel.id, {
-        ...ticketData,
-        uberEatsFlow: {
-          ...flow,
-          stage: 'staff_review',
-          screenshotUrl: imageAttachment.url,
-          screenshotSubmittedAt: new Date().toISOString(),
-          finalTotal,
-          customerTotal,
-          calculatedAt: new Date().toISOString(),
-        },
-      });
-
-      await processingMessage.edit({
-        embeds: [buildUberEatsFlowEmbed(
-          message.guild,
-          'Step 3 Complete · Checkout Screenshot Received',
-          'Your checkout screenshot was received successfully. Staff will now review the checkout details and continue the order process.',
-        )],
-      });
-
-      await message.channel.send({
-        embeds: [buildStaffReviewEmbed(message.guild, imageAttachment.url)],
-        components: buildStaffReviewButtons(),
-      });
-
-      return true;
+      ocrText = await ocrImageUrl(imageAttachment.url);
+      extracted = extractFinalTotalFromOcr(ocrText);
     } catch (ocrError) {
-      logger.warn('Uber Eats checkout OCR failed:', {
-        error: ocrError.message,
-        guildId: message.guild.id,
-        channelId: message.channel.id,
-      });
-
-      await processingMessage.edit({
-        embeds: [buildRetryScreenshotEmbed(message.guild)],
-      });
-      return true;
+      logger.warn('Uber Eats checkout OCR failed:', { error: ocrError.message, guildId: message.guild.id, channelId: message.channel.id });
     }
+
+    const checkoutDetails = extractCheckoutDetailsFromOcr(ocrText);
+    const finalTotal = extracted?.amount || null;
+    const customerTotal = finalTotal == null ? null : Math.round(finalTotal * 0.5 * 100) / 100;
+
+    await saveTicketData(message.guild.id, message.channel.id, {
+      ...ticketData,
+      uberEatsFlow: {
+        ...flow,
+        stage: 'staff_review',
+        screenshotUrl: imageAttachment.url,
+        screenshotSubmittedAt: new Date().toISOString(),
+        ...(finalTotal == null ? {} : { finalTotal, customerTotal, calculatedAt: new Date().toISOString() }),
+        checkoutDetails,
+      },
+    });
+
+    await processingMessage.delete().catch(() => {});
+
+    await message.channel.send({
+      embeds: [buildStaffReviewEmbed(message.guild, imageAttachment.url, {
+        ...checkoutDetails,
+        groupLink: flow.groupLink,
+        customerMention: `<@${ticketData.userId}>`,
+      })],
+    });
+
+    await message.channel.send({
+      embeds: [buildStaffCheckoutReviewEmbed(message.guild, imageAttachment.url)],
+      components: buildStaffReviewButtons(),
+    });
+
+    return true;
   } catch (error) {
     logger.error('Error handling Uber Eats checkout flow:', error);
     return false;
