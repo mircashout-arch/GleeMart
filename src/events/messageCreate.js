@@ -282,9 +282,11 @@ async function handleUberEatsCheckoutFlow(message) {
     const ticketData = await getTicketData(message.guild.id, message.channel.id);
     const flow = ticketData?.uberEatsFlow;
 
-    // A submitted Uber Eats group link is the reliable prerequisite. Do not
-    // gate this customer transition on the saved stage or screenshot state.
-    if (!flow?.groupLink) return false;
+    // The customer's checkout screenshot is the trigger for the next step.
+    // Do not require the saved group-link/stage state to be perfect before
+    // responding: if this is the ticket owner and they attach a file, advance
+    // the customer flow immediately.
+    if (!flow) return false;
     if (String(ticketData.userId) !== String(message.author.id)) return false;
 
     // Discord can omit or vary attachment contentType/filename metadata.
