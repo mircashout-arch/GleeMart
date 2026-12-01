@@ -1,5 +1,4 @@
 import { ChannelType, PermissionFlagsBits, EmbedBuilder } from 'discord.js';
-import { getGuildConfig } from '../config/guildConfig.js';
 import { logger } from '../../utils/logger.js';
 
 const CONFIG_KEY = (guildId) => `guild:${guildId}:gleemart:staffLeaderboard:config`;
@@ -65,16 +64,6 @@ async function getWeek(client, guildId, start = getWeekStart()) {
 
 async function saveWeek(client, guildId, start, data) {
   await client.db.set(WEEK_KEY(guildId, start), data);
-}
-
-function isEligibleUberEatsTicket(channel, ticketData) {
-  if (ticketData?.uberEatsFlow) return true;
-  const category = channel?.parent?.name?.toLowerCase() || '';
-  return category.replace(/[^a-z0-9]/g, '').includes('ubereats');
-}
-
-function isEligibleLyftCompletion(staffId) {
-  return Boolean(staffId);
 }
 
 export async function recordCompletedOrder(client, { guildId, ticketId, staffId, service }) {
@@ -271,4 +260,3 @@ export async function resetWeeklyLeaderboards(client) {
   }
 }
 
-export { getWeekStart, isEligibleUberEatsTicket, isEligibleLyftCompletion };
