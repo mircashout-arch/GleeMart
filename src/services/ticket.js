@@ -40,6 +40,7 @@ function buildUberEatsDeliveryGuideMessage(guild) {
       iconURL: guild.client.user?.displayAvatarURL({ extension: 'png', size: 128 }),
     })
     .setTitle('🛵 Pickup & Delivery — Order Terms')
+    .setThumbnail(guild.client.user?.displayAvatarURL({ extension: 'png', size: 256 }))
     .setDescription(
       [
         `${uberEatsLogo} **50% off before rounding.**`,
