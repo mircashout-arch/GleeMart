@@ -313,7 +313,7 @@ const uberEatsFulfillmentHandler = {
         .setCustomId('delivery_address')
         .setLabel('Your Delivery Address (NOT restaurant)')
         .setStyle(TextInputStyle.Short)
-        .setPlaceholder('2440 Reid Oaks Dr, Charlotte, NC')
+        .setPlaceholder('111 1st Place, Charlotte, NC')
         .setRequired(true)
         .setMaxLength(200);
 
