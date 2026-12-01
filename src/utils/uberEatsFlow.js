@@ -56,6 +56,15 @@ export function buildUnlockHelpEmbed(guild) {
 
 export function buildReviewHelpEmbed(guild) {
   return buildUberEatsFlowEmbed(guild, 'Help for This Step', [
+    '**Choose pickup or delivery, then enter the restaurant and location.** For pickup, enter the restaurant’s full address. For delivery, enter your own full address, apartment/unit and phone. Review everything before continuing. You will see your price before payment.',
+    '',
+    '**Need a person?**',
+    'Type your question in this ticket so staff can help.',
+  ].join('\n'));
+}
+
+export function buildScreenshotHelpEmbed(guild) {
+  return buildUberEatsFlowEmbed(guild, 'Help for This Step', [
     '**Checkout screenshot help**',
     'Continue through Uber Eats checkout until the final **Total**, fees, and taxes are visible.',
     'Send a clear screenshot of that checkout screen in this ticket. Do not type the total manually.',
