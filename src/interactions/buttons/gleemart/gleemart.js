@@ -73,8 +73,10 @@ const lyftClose = { name: 'lyft_close', async execute(i, client) {
   if (!c.staffOk && i.user.id !== c.t.userId) return deny(i, 'Only staff or the ticket owner can close this.');
   await updateState(client, i.guildId, (s) => { s.lyftTickets[i.channelId].status = 'closed'; });
   await i.reply('Closing this ticket in 5 seconds.');
-  await gmLog(client, i.guild, 'lyftLogs', { content: `Lyft ticket ${i.channel.name} closed by <@${i.user.id}> (status: ${c.t.status})`, allowedMentions: { parse: [] } });
-  setTimeout(() => i.channel.delete('Lyft ticket closed').catch(() => null), 5000);
+  const channelName = i.channel?.name || `ticket-${i.channelId}`;
+  await gmLog(client, i.guild, 'lyftLogs', { content: `Lyft ticket ${channelName} closed by <@${i.user.id}> (status: ${c.t.status})`, allowedMentions: { parse: [] } });
+  const channelToDelete = i.channel;
+  setTimeout(() => channelToDelete?.delete('Lyft ticket closed').catch(() => null), 5000);
 } };
 
 
