@@ -1,4 +1,4 @@
-import { ChannelType, PermissionFlagsBits, SlashCommandBuilder, MessageFlags } from 'discord.js';
+import { ChannelType, PermissionFlagsBits, SlashCommandBuilder, MessageFlags, EmbedBuilder } from 'discord.js';
 import { getGuildConfig } from '../../services/config/guildConfig.js';
 
 const RULES_TEXT = [
