@@ -489,12 +489,13 @@ const uberEatsDeliveryDetailButtonHandler = {
           '📍 **Delivery Address**',
           refreshed.deliveryAddress || 'Not provided',
         ].join('\\n'));
-        return await interaction.editReply({
+        await interaction.channel.send({
           embeds: [embed],
           components: [new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId('ubereats_group_link').setLabel('Send Uber Eats Group Link').setStyle(ButtonStyle.Primary).setEmoji('🔗'),
           )],
         });
+        return await interaction.editReply({ content: 'Step 3 group-order instructions are now posted in the ticket.' });
       }
 
       await interaction.channel.send({
