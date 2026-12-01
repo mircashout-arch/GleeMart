@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { getState, updateState } from './state.js';
 import { getGmChannel, gmLog } from './common.js';
+import { recordCompletedOrder } from './staffLeaderboard.js';
 
 const row = (...buttons) => new ActionRowBuilder().addComponents(...buttons);
 const btn = (id, label, style = ButtonStyle.Primary) =>
@@ -98,6 +99,10 @@ export async function skipProof(client, guild, channelId, userId) {
     s.lyftTickets[channelId].status = 'completed';
     s.lyftTickets[channelId].completedAt = new Date().toISOString();
   });
+  const completedBy = ticket.bookedBy;
+  if (completedBy) {
+    await recordCompletedOrder(client, { guildId: guild.id, ticketId: channelId, staffId: completedBy, service: 'lyft' });
+  }
   return { kind: 'completed' };
 }
 
