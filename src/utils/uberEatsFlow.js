@@ -16,7 +16,7 @@ export function buildUberEatsFulfillmentChoiceEmbed(guild, customerMention) {
     '',
     '👤 **Customer**',
     customerMention || 'Customer',
-  ].join('\\n'));
+  ].join('\n'));
 }
 
 export function buildUberEatsFulfillmentButtons() {
@@ -56,7 +56,7 @@ export function buildUberEatsDeliveryDetailsEmbed(guild, details = {}) {
     '',
     '🔗 **Make your Uber Eats group order first**',
     'Build your group cart using the restaurant and address above. Keep it unlocked. Send the link on the next screen.',
-  ].join('\\n'));
+  ].join('\n'));
 }
 
 export function buildUberEatsDeliveryDetailsButtons() {
