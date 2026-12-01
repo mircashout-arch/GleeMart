@@ -287,35 +287,12 @@ async function handleUberEatsCheckoutFlow(message) {
     const attachment = message.attachments.first();
     if (!attachment?.url) return false;
 
-    // The reference flow has a very specific customer prompt immediately
-    // before the screenshot upload. Use that Discord message as the primary
-    // state marker instead of relying on a database lookup or category name.
-    // This is important because old tickets and renamed/moved categories can
-    // have valid customer messages but incomplete ticket metadata.
-    let hasUberEatsScreenshotPrompt = false;
-    try {
-      const recentMessages = await message.channel.messages.fetch({ limit: 20 });
-      hasUberEatsScreenshotPrompt = recentMessages.some((candidate) =>
-        candidate.author?.bot
-        && candidate.id !== message.id
-        && candidate.createdTimestamp < message.createdTimestamp
-        && candidate.embeds?.some((embed) => {
-          const title = String(embed.title || '').trim();
-          return title === '📝 Send a Picture of Your Totals'
-            || title.includes('Send a Picture of Your Totals');
-        })
-      );
-    } catch (historyError) {
-      logger.warn('Could not inspect recent messages for Uber Eats screenshot prompt:', {
-        error: historyError.message,
-        guildId: message.guild.id,
-        channelId: message.channel.id,
-      });
-    }
+    const authorId = String(message.author.id);
 
-    // Load ticket data as secondary state. This is deliberately NOT on the
-    // critical path: a slow/unavailable DB must not make the screenshot look
-    // like it was ignored.
+    // The saved ticket state is the authoritative state machine. When the
+    // customer has already submitted the group link, this ticket is explicitly
+    // waiting for the checkout screenshot. Do not require a category name,
+    // prompt-title match, or permission overwrite to recognize that message.
     let ticketData = null;
     try {
       ticketData = await Promise.race([
@@ -323,20 +300,46 @@ async function handleUberEatsCheckoutFlow(message) {
         new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
       ]);
     } catch (error) {
-      logger.warn('Could not load ticket data during Uber Eats screenshot handling:', {
+      logger.warn('Uber Eats screenshot ticket lookup failed:', {
         error: error.message,
         guildId: message.guild.id,
         channelId: message.channel.id,
       });
     }
 
-    const authorId = String(message.author.id);
+    const flow = ticketData?.uberEatsFlow || {};
     const ticketOwnerId = ticketData?.userId ? String(ticketData.userId) : null;
-    const isTicketOwner = ticketOwnerId === authorId;
 
-    // Ticket creation gives the customer an individual View/Send overwrite.
-    // Combine that with the exact screenshot prompt. This identifies the
-    // customer upload without depending on the parent category's name.
+    const isAuthoritativeScreenshotStep =
+      ticketOwnerId === authorId
+      && flow.stage === 'awaiting_screenshot';
+
+    // Fallback only for a missing/unavailable ticket record. This uses the
+    // actual bot screenshot prompt plus the customer's ticket permissions.
+    // It is intentionally never required when the saved state is valid.
+    let hasUberEatsScreenshotPrompt = false;
+    if (!isAuthoritativeScreenshotStep && !ticketData) {
+      try {
+        const recentMessages = await message.channel.messages.fetch({ limit: 20 });
+        hasUberEatsScreenshotPrompt = recentMessages.some((candidate) =>
+          candidate.author?.bot
+          && candidate.id !== message.id
+          && candidate.createdTimestamp < message.createdTimestamp
+          && candidate.embeds?.some((embed) => {
+            const title = String(embed.title || '').trim();
+            return title === '📝 Send a Picture of Your Totals'
+              || title.includes('Send a Picture of Your Totals');
+          })
+        );
+      } catch (historyError) {
+        logger.warn('Uber Eats screenshot prompt lookup failed:', {
+          error: historyError.message,
+          guildId: message.guild.id,
+          channelId: message.channel.id,
+        });
+      }
+    }
+
     const memberOverwrite = message.channel.permissionOverwrites.cache.get(message.author.id);
     const hasCustomerTicketPermissions = Boolean(
       memberOverwrite
@@ -345,39 +348,41 @@ async function handleUberEatsCheckoutFlow(message) {
       && memberOverwrite.allow.has('AttachFiles')
     );
 
-    const isUberEatsScreenshot =
-      isTicketOwner
-      || (hasUberEatsScreenshotPrompt && hasCustomerTicketPermissions);
+    const isFallbackScreenshotStep =
+      !ticketData
+      && hasUberEatsScreenshotPrompt
+      && hasCustomerTicketPermissions;
 
-    if (!isUberEatsScreenshot) {
-      logger.debug('Ignoring attachment because it is not an Uber Eats checkout screenshot:', {
+    if (!isAuthoritativeScreenshotStep && !isFallbackScreenshotStep) {
+      logger.info('Uber Eats attachment ignored because ticket is not awaiting screenshot:', {
         guildId: message.guild.id,
         channelId: message.channel.id,
         userId: authorId,
+        ticketOwnerId,
+        flowStage: flow.stage || null,
+        hasTicketData: Boolean(ticketData),
         hasPrompt: hasUberEatsScreenshotPrompt,
         hasCustomerTicketPermissions,
-        ticketOwnerId,
+        attachmentId: attachment.id || null,
       });
       return false;
     }
-
-    const flow = ticketData?.uberEatsFlow || {};
 
     logger.info('Uber Eats checkout screenshot accepted:', {
       guildId: message.guild.id,
       channelId: message.channel.id,
       userId: authorId,
       ticketOwnerId,
-      matchedPrompt: hasUberEatsScreenshotPrompt,
-      matchedCustomerOverwrite: hasCustomerTicketPermissions,
       flowStage: flow.stage || null,
+      usedAuthoritativeState: isAuthoritativeScreenshotStep,
+      usedFallbackPrompt: isFallbackScreenshotStep,
       attachmentId: attachment.id || null,
       attachmentName: attachment.name || null,
       attachmentContentType: attachment.contentType || null,
     });
 
-    // Match the reference video: the customer's screenshot is visibly posted
-    // first, and the unlock instruction follows it.
+    // Reference layout: the customer screenshot is posted first, followed
+    // immediately by the unlock step. OCR and persistence happen later.
     try {
       await message.channel.send({
         files: [{
@@ -392,47 +397,39 @@ async function handleUberEatsCheckoutFlow(message) {
         channelId: message.channel.id,
       });
 
-      try {
-        await message.channel.send({
-          embeds: [{ image: { url: attachment.url } }],
-        });
-      } catch (embedError) {
-        logger.error('Could not post Uber Eats screenshot at all:', {
+      await message.channel.send({
+        embeds: [{ image: { url: attachment.url } }],
+      }).catch((embedError) => {
+        logger.error('Could not post Uber Eats checkout screenshot:', {
           error: embedError.message,
           guildId: message.guild.id,
           channelId: message.channel.id,
         });
-      }
+      });
     }
 
-    const checkoutDetails = {
-      restaurant: flow.restaurantName || 'See checkout screenshot',
-      address: flow.deliveryAddress || 'See checkout screenshot',
-      phone: flow.phone && flow.phone !== 'Not provided' ? flow.phone : 'N/A',
-    };
-
-    // This is the required customer transition. It happens immediately after
-    // the screenshot and before OCR/database persistence.
     let unlockStepSent = false;
     try {
       await message.channel.send({
         embeds: [buildGroupLinkReceivedEmbed(message.guild, flow.groupLink, {
-          ...checkoutDetails,
+          restaurant: flow.restaurantName || 'See checkout screenshot',
+          address: flow.deliveryAddress || 'See checkout screenshot',
+          phone: flow.phone && flow.phone !== 'Not provided' ? flow.phone : 'N/A',
           customerMention: '<@' + authorId + '>',
         })],
         components: buildUnlockButtons(),
       });
       unlockStepSent = true;
     } catch (nextStepError) {
-      logger.error('Uber Eats unlock step could not be sent:', {
+      logger.error('Uber Eats unlock step send failed:', {
         error: nextStepError.message,
         stack: nextStepError.stack,
         guildId: message.guild.id,
         channelId: message.channel.id,
       });
 
-      // Plain fallback guarantees the customer still receives the button
-      // even if embed construction/validation fails.
+      // Last-resort customer-facing fallback. The button IDs are the same
+      // buttons used by the normal rich embed.
       try {
         await message.channel.send({
           content: [
@@ -450,17 +447,18 @@ async function handleUberEatsCheckoutFlow(message) {
         });
         unlockStepSent = true;
       } catch (fallbackError) {
-        logger.error('Uber Eats unlock fallback could not be sent:', {
+        logger.error('Uber Eats unlock fallback send failed:', {
           error: fallbackError.message,
+          stack: fallbackError.stack,
           guildId: message.guild.id,
           channelId: message.channel.id,
         });
       }
     }
 
-    // Persist only after the customer-facing transition. If ticketData was
-    // temporarily unavailable, do not block the customer; the unlock handler
-    // can still use the saved ticket record once the DB recovers.
+    // Save the screenshot state after the customer-facing response. If the
+    // record disappeared during the transition, recreate it so the unlock
+    // button has a deterministic awaiting_unlock state.
     let ocrText = '';
     let extracted = null;
     try {
@@ -483,7 +481,7 @@ async function handleUberEatsCheckoutFlow(message) {
     const finalTotal = extracted?.amount || null;
     const customerTotal = finalTotal == null ? null : Math.round(finalTotal * 0.5 * 100) / 100;
 
-    const flowOwnerData = ticketData || {
+    const ownerData = ticketData || {
       id: message.channel.id,
       guildId: message.guild.id,
       userId: authorId,
@@ -494,8 +492,8 @@ async function handleUberEatsCheckoutFlow(message) {
 
     try {
       await saveTicketData(message.guild.id, message.channel.id, {
-        ...flowOwnerData,
-        userId: authorId,
+        ...ownerData,
+        userId: ticketOwnerId || authorId,
         uberEatsFlow: {
           ...flow,
           stage: 'awaiting_unlock',
@@ -512,6 +510,7 @@ async function handleUberEatsCheckoutFlow(message) {
     } catch (saveError) {
       logger.error('Could not save Uber Eats checkout screenshot state:', {
         error: saveError.message,
+        stack: saveError.stack,
         guildId: message.guild.id,
         channelId: message.channel.id,
       });
