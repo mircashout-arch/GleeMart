@@ -36,7 +36,7 @@ function buildUberEatsDeliveryGuideMessage(guild) {
 
   const embed = new EmbedBuilder()
     .setAuthor({
-      name: 'NoEats — Uber Eats Guide',
+      name: 'GleeMart — Uber Eats Guide',
       iconURL: guild.client.user?.displayAvatarURL({ extension: 'png', size: 128 }),
     })
     .setTitle('🛵 Pickup & Delivery — Order Terms')
