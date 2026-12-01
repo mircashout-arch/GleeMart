@@ -282,15 +282,36 @@ async function handleUberEatsCheckoutFlow(message) {
     const ticketData = await getTicketData(message.guild.id, message.channel.id);
     const flow = ticketData?.uberEatsFlow;
     if (!flow || ticketData.userId !== message.author.id) return false;
-    if (flow.stage !== 'awaiting_screenshot') return false;
+    // The screenshot is the customer's next action after submitting the group
+    // link. Do not let a stale/missed stage value silently swallow the upload.
+    if (!flow.groupLink || flow.screenshotUrl) return false;
+    if (!['awaiting_screenshot', 'staff_review'].includes(flow.stage)) return false;
 
-    const imageAttachment = [...message.attachments.values()].find((attachment) =>
-      attachment.contentType?.startsWith('image/')
-    );
+    const imageAttachment = [...message.attachments.values()].find((attachment) => {
+      const contentType = String(attachment.contentType || '').toLowerCase();
+      const name = String(attachment.name || '').toLowerCase();
+      const url = String(attachment.url || '').toLowerCase();
+      return contentType.startsWith('image/') ||
+        /\.(png|jpe?g|webp|gif|heic|heif)(?:\?|$)/i.test(name) ||
+        /\.(png|jpe?g|webp|gif|heic|heif)(?:\?|$)/i.test(url);
+    });
     if (!imageAttachment) return false;
 
+    logger.info('Uber Eats checkout screenshot received:', {
+      guildId: message.guild.id,
+      channelId: message.channel.id,
+      userId: message.author.id,
+      attachmentId: imageAttachment.id,
+      attachmentName: imageAttachment.name || null,
+      attachmentContentType: imageAttachment.contentType || null,
+    });
+
     const processingMessage = await message.channel.send({
-      embeds: [buildUberEatsFlowEmbed(message.guild, 'Reviewing Checkout Screenshot', 'GleeMart saved your checkout screenshot. Staff will review the cart details and checkout Total, fees and taxes.')],
+      embeds: [buildUberEatsFlowEmbed(
+        message.guild,
+        'Reviewing Checkout Screenshot',
+        'GleeMart received your checkout screenshot. Staff review is being prepared now.'
+      )],
     });
 
     let ocrText = '';
@@ -323,8 +344,6 @@ async function handleUberEatsCheckoutFlow(message) {
       },
     });
 
-    await processingMessage.delete().catch(() => {});
-
     await message.channel.send({
       embeds: [buildGroupLinkReceivedEmbed(message.guild, flow.groupLink, {
         ...checkoutDetails,
@@ -345,6 +364,8 @@ async function handleUberEatsCheckoutFlow(message) {
       embeds: [buildStaffCheckoutReviewEmbed(message.guild, imageAttachment.url)],
       components: buildStaffReviewButtons(),
     });
+
+    await processingMessage.delete().catch(() => {});
 
     return true;
   } catch (error) {
