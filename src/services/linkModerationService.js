@@ -64,7 +64,7 @@ export async function enforceLinkPolicy(message, client) {
       uberEatsFlow?.stage === 'awaiting_group_link' &&
       ticketData?.userId === message.author?.id &&
       typeof message.content === 'string' &&
-      /(?:https?:\/\/)?(?:www\.)?ubereats\.com\//i.test(message.content)
+      /(?:https?:\/\/)?(?:(?:www\.)?ubereats\.com|eats\.uber\.com)\//i.test(message.content)
     ) {
       return false;
     }
