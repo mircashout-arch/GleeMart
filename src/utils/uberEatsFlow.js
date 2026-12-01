@@ -256,8 +256,8 @@ export function buildRetryScreenshotEmbed(guild) {
   ].join('\n'));
 }
 
-export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
-  return buildUberEatsFlowEmbed(guild, '✅ Unlock Your Group Order', [
+export function buildGroupLinkReceivedEmbed(guild, groupLink = null, details = {}, screenshotUrl = null) {
+  const embed = buildUberEatsFlowEmbed(guild, '✅ Unlock Your Group Order', [
     '**Step 3 of 6 · Cart & Checkout Total** ▰▰▰▱▱▱',
     '',
     '**Screenshot saved. One last step:**',
@@ -265,7 +265,14 @@ export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
     '2. Come back here and press **I Unlocked My Group Order**.',
     '',
     'Keep the group unlocked. Staff reviews your cart next. Staff will also check the screenshot’s final Total.',
-  ].join('\n'));
+  ].join('\n'))
+    .addFields(
+      { name: '🍽️ Restaurant', value: String(details.restaurant || details.restaurantName || 'See ticket details'), inline: false },
+      { name: '📍 Delivery Address', value: String(details.address || details.deliveryAddress || 'See ticket details'), inline: false },
+      { name: '👤 Customer', value: String(details.customerMention || 'Customer'), inline: false },
+    );
+  if (screenshotUrl) embed.setImage(screenshotUrl);
+  return embed;
 }
 
 export function extractFinalTotalFromOcr(text) {
