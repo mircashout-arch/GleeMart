@@ -138,8 +138,12 @@ export function buildStaffReviewButtons() {
       new ButtonBuilder().setCustomId('ubereats_staff_request_screenshot').setLabel('Staff: Request New Screenshot').setStyle(ButtonStyle.Secondary).setEmoji('📸'),
     ),
     new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('ubereats_edit_order_details').setLabel('Edit Order Details').setStyle(ButtonStyle.Primary).setEmoji('✏️'),
-      new ButtonBuilder().setCustomId('ubereats_review_help').setLabel('Help with this step').setStyle(ButtonStyle.Secondary).setEmoji('❓'),
+      new ButtonBuilder().setCustomId('ubereats_edit_order_details').setLabel('Edit Order Details').setStyle(ButtonStyle.Secondary).setEmoji('✏️'),
+      new ButtonBuilder().setCustomId('ubereats_review_help').setLabel('Help With This Step').setStyle(ButtonStyle.Secondary).setEmoji('🧑‍🤝‍🧑'),
+    ),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('ubereats_bug_report:pc').setLabel('Bug · PC').setStyle(ButtonStyle.Secondary).setEmoji('🐞'),
+      new ButtonBuilder().setCustomId('ubereats_bug_report:mobile').setLabel('Bug · Mobile').setStyle(ButtonStyle.Secondary).setEmoji('🐞'),
     ),
   ];
 }
