@@ -70,7 +70,51 @@ export function buildScreenshotPromptEmbed(guild) {
   ].join('\n'));
 }
 
-export function buildStaffReviewEmbed(guild, screenshotUrl = null) {
+export function extractCheckoutDetailsFromOcr(text) {
+  const lines = String(text || '')
+    .replace(/\r/g, '')
+    .split('\n')
+    .map(line => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+
+  const addressIndex = lines.findIndex(line =>
+    /\b\d{1,6}\s+[A-Za-z0-9.'-]+(?:\s+[A-Za-z0-9.'-]+){1,5}\s+(?:Dr|Drive|St|Street|Rd|Road|Ave|Avenue|Blvd|Boulevard|Ln|Lane|Ct|Court|Pkwy|Parkway)\b/i.test(line)
+  );
+
+  const address = addressIndex >= 0 ? lines[addressIndex] : 'See checkout screenshot';
+  const restaurant = addressIndex > 0 ? lines[addressIndex - 1] : 'See checkout screenshot';
+  const phoneMatch = lines.join(' ').match(/(?:phone|tel|mobile)[:\s-]*([+]?1?[\s.-]?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})/i);
+
+  return { restaurant, address, phone: phoneMatch?.[1] || 'N/A' };
+}
+
+export function buildStaffReviewEmbed(guild, screenshotUrl = null, details = {}) {
+  const groupLink = details.groupLink || '';
+  const description = [
+    '**Your group link and totals screenshot are saved.**',
+    `**Customer:** ${details.customerMention || 'Customer'} — check the restaurant, group link and delivery address below.`,
+    '**Confirm Cart Details** continues to staff pricing; it does not place or pay for the order.',
+    '**Staff:** inspect the checkout Total, fees and taxes before setting the customer’s price.',
+    '',
+    '📦 **Your food will be delivered to whatever address the group order is set to** — make sure it matches your delivery address below.',
+    '',
+    '**Cart over the limit?** Split it into 2 orders. Place the first, then tap **Build Another Cart** and reuse the same link.',
+  ].join('\n');
+
+  const embed = buildUberEatsFlowEmbed(guild, 'Review Cart Before Pricing', description)
+    .addFields(
+      { name: '🍽️ Restaurant', value: String(details.restaurant || 'See checkout screenshot'), inline: false },
+      { name: '📍 Address', value: String(details.address || 'See checkout screenshot'), inline: false },
+      { name: '🔗 Group Link', value: groupLink ? `[Join Cart](${groupLink})` : 'See ticket history', inline: false },
+      { name: '📞 Phone', value: String(details.phone || 'N/A'), inline: false },
+      { name: '👤 Customer', value: String(details.customerMention || 'Customer'), inline: false },
+    );
+
+  if (screenshotUrl) embed.setImage(screenshotUrl);
+  return embed;
+}
+
+export function buildStaffCheckoutReviewEmbed(guild, screenshotUrl = null) {
   const embed = buildUberEatsFlowEmbed(guild, 'Staff · Review Customer Checkout Total', [
     'Check that this shows the final **Total**, fees and taxes. If correct, leave it here and continue normally. If it only shows items/Subtotal, press **Request New Screenshot**.',
   ].join('\n'));
