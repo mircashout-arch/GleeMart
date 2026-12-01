@@ -13,22 +13,32 @@ function unwrap(value) {
   return value;
 }
 
+const LEADERBOARD_TIMEZONE = 'America/New_York';
+
 function getWeekStart(date = new Date()) {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - d.getDay());
-  return d;
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: LEADERBOARD_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'short',
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
+  const localDate = new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day)));
+  localDate.setUTCDate(localDate.getUTCDate() - localDate.getUTCDay());
+  return localDate.toISOString().slice(0, 10);
 }
 
 function weekLabel(start) {
-  const end = new Date(start);
-  end.setDate(end.getDate() + 6);
-  return `<t:${Math.floor(start.getTime() / 1000)}:d> – <t:${Math.floor(end.getTime() / 1000)}:d>`;
+  const startDate = new Date(`${start}T00:00:00Z`);
+  const endDate = new Date(startDate);
+  endDate.setUTCDate(endDate.getUTCDate() + 6);
+  return `${startDate.toISOString().slice(0, 10)} – ${endDate.toISOString().slice(0, 10)}`;
 }
 
 function emptyWeek(start) {
   return {
-    weekStart: start.toISOString(),
+    weekStart: start,
     counts: {},
     completions: {},
   };
@@ -48,7 +58,7 @@ async function saveConfig(client, guildId, config) {
 }
 
 async function getWeek(client, guildId, start = getWeekStart()) {
-  const key = WEEK_KEY(guildId, start.toISOString().slice(0, 10));
+  const key = WEEK_KEY(guildId, start);
   const data = unwrap(await client.db.get(key, null));
   return data || emptyWeek(start);
 }
@@ -95,7 +105,7 @@ export async function recordCompletedOrder(client, { guildId, ticketId, staffId,
     ticketId,
     staffId,
     service,
-    weekStart: start.toISOString().slice(0, 10),
+    weekStart: start,
     recordedAt: new Date().toISOString(),
   });
 
