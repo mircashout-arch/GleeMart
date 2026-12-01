@@ -91,7 +91,7 @@ export function extractCheckoutDetailsFromOcr(text) {
 export function buildStaffReviewEmbed(guild, screenshotUrl = null, details = {}) {
   const groupLink = details.groupLink || '';
   const description = [
-    '**Your group link and totals screenshot are saved.**',
+    '**Step 4 of 6 · Staff Review** ▰▰▰▰▱▱\n\n**Your group link and totals screenshot are saved.**',
     `**Customer:** ${details.customerMention || 'Customer'} — check the restaurant, group link and delivery address below.`,
     '**Confirm Cart Details** continues to staff pricing; it does not place or pay for the order.',
     '**Staff:** inspect the checkout Total, fees and taxes before setting the customer’s price.',
