@@ -2,6 +2,103 @@ import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'disc
 
 export const UBER_EATS_PAYMENT_METHODS = 'Chime • Zelle • Crypto';
 
+export function buildUberEatsOrderTermsEmbed(guild) {
+  return buildUberEatsFlowEmbed(guild, '🛵 Pickup & Delivery — Order Terms', [
+    '**50% off before rounding.**',
+    '',
+    '🏃 **Choose pickup or delivery** → add your items → pay your confirmed price.',
+    '',
+    '🏃 **Keep the cart unlocked** and Discord notifications on. **Yes, I Agree** starts your order; **No, Close Ticket** deletes this ticket.',
+    '',
+    '💰 **Accepted Payments**',
+    '💵 CashApp • 💜 Zelle • 💙 Venmo',
+    '🟩 Chime • 💳 Card & more',
+    '',
+    '🧑‍🤝‍🧑 **Your Team**',
+    'GleeMart staff will guide you through the order and confirm your price before payment.',
+  ].join('\\n'));
+}
+
+export function buildUberEatsFulfillmentChoiceEmbed(guild, customerMention) {
+  return buildUberEatsFlowEmbed(guild, '🏃 Choose Pickup or Delivery', [
+    '**Step 1 of 6 · Order Setup** ▱▱▱▱▱▱',
+    '',
+    '**Choose how you want your food.**',
+    '',
+    '**Pickup · 50% off**',
+    '$15–$30 subtotal',
+    '',
+    '**Delivery · 50% off**',
+    'Any restaurant · $15–$30 subtotal',
+    '',
+    '👤 **Customer**',
+    customerMention || 'Customer',
+  ].join('\\n'));
+}
+
+export function buildUberEatsFulfillmentButtons() {
+  return [
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('ubereats_pickup').setLabel('Pickup · Save 50%').setStyle(ButtonStyle.Success).setEmoji('🏃'),
+      new ButtonBuilder().setCustomId('ubereats_delivery').setLabel('Delivery — 50% OFF').setStyle(ButtonStyle.Primary).setEmoji('🛵'),
+    ),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('ubereats_fulfillment_help').setLabel('Help With This Step').setStyle(ButtonStyle.Secondary).setEmoji('🧑‍🤝‍🧑'),
+    ),
+  ];
+}
+
+export function buildUberEatsDeliveryDetailsEmbed(guild, details = {}) {
+  const handoff = details.deliveryHandoff || 'Leave at Door';
+  const deliveryType = details.deliveryType || 'Standard Delivery';
+  return buildUberEatsFlowEmbed(guild, '📝 Review Your Delivery Details', [
+    '**Step 2 of 6 · Your Details** ▰▰▱▱▱▱',
+    '',
+    '**Check your delivery details below.** Press **Continue**, or **Edit Details** to fix them.',
+    '',
+    '🍽️ **Restaurant**',
+    String(details.restaurantName || 'Not provided'),
+    '📍 **Your Delivery Address**',
+    String(details.deliveryAddress || 'Not provided'),
+    '👤 **Order Name**',
+    String(details.orderName || 'Not provided'),
+    '📞 **Phone**',
+    String(details.phone || 'Not provided'),
+    '📦 **Delivery Handoff**',
+    handoff,
+    '**Delivery Type**',
+    deliveryType,
+    '💬 **Delivery Instructions**',
+    String(details.deliveryInstructions || 'Not provided'),
+    '',
+    '🔗 **Make your Uber Eats group order first**',
+    'Build your group cart using the restaurant and address above. Keep it unlocked. Send the link on the next screen.',
+  ].join('\\n'));
+}
+
+export function buildUberEatsDeliveryDetailsButtons() {
+  return [
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('ubereats_leave_at_door').setLabel('Leave at Door').setStyle(ButtonStyle.Secondary).setEmoji('🚪'),
+      new ButtonBuilder().setCustomId('ubereats_meet_at_door').setLabel('Meet at Door').setStyle(ButtonStyle.Secondary).setEmoji('🚪'),
+    ),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('ubereats_standard_delivery').setLabel('Standard Delivery').setStyle(ButtonStyle.Secondary).setEmoji('🚚'),
+    ),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('ubereats_start_over').setLabel('Start Over').setStyle(ButtonStyle.Danger).setEmoji('🔄'),
+      new ButtonBuilder().setCustomId('ubereats_edit_details').setLabel('Edit Details').setStyle(ButtonStyle.Secondary).setEmoji('✏️'),
+    ),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('ubereats_remember_info').setLabel('Remember My Info').setStyle(ButtonStyle.Secondary).setEmoji('🧑‍🤝‍🧑'),
+      new ButtonBuilder().setCustomId('ubereats_continue_group_link').setLabel('Continue — Add Group Link').setStyle(ButtonStyle.Success).setEmoji('🛵'),
+    ),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('ubereats_review_help').setLabel('Help With This Step').setStyle(ButtonStyle.Secondary).setEmoji('🧑‍🤝‍🧑'),
+    ),
+  ];
+}
+
 export function buildUberEatsFlowEmbed(guild, title, description) {
   return new EmbedBuilder()
     .setAuthor({
@@ -26,7 +123,8 @@ export function buildUnlockButtons() {
 export function buildScreenshotButtons() {
   return [
     new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('ubereats_screenshot_help').setLabel('Help With This Step').setStyle(ButtonStyle.Secondary).setEmoji('❓'),
+      new ButtonBuilder().setCustomId('ubereats_screenshot_examples').setLabel('See Screenshot Examples').setStyle(ButtonStyle.Secondary).setEmoji('🧑‍🤝‍🧑'),
+      new ButtonBuilder().setCustomId('ubereats_screenshot_help').setLabel('Help With This Step').setStyle(ButtonStyle.Secondary).setEmoji('🧑‍🤝‍🧑'),
     ),
   ];
 }
@@ -75,9 +173,14 @@ export function buildScreenshotHelpEmbed(guild) {
 }
 
 export function buildScreenshotPromptEmbed(guild) {
-  return buildUberEatsFlowEmbed(guild, 'Step 2 — Send your checkout screenshot', [
-    'Continue to checkout and send a **clear screenshot showing the final Total, fees, and taxes**.',
-    'GleeMart will read the total automatically and calculate your **50% OFF** price.',
+  return buildUberEatsFlowEmbed(guild, '📝 Send a Picture of Your Totals', [
+    '**Step 2 of 6 · Cart & Checkout Total** ▰▰▰▱▱▱',
+    '',
+    '1. Open **Go to checkout** in Uber Eats. **Stop before placing or paying.**',
+    '2. Screenshot your **CHECKOUT totals: Total, fees and taxes** — items or Subtotal alone aren’t enough.',
+    '3. Upload it here. **No reply is needed.** Then **unlock your group order**.',
+    '',
+    'Need a visual? Use **See Screenshot Examples**.',
   ].join('\n'));
 }
 
@@ -153,9 +256,14 @@ export function buildRetryScreenshotEmbed(guild) {
 }
 
 export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
-  return buildUberEatsFlowEmbed(guild, 'Step 3 — Unlock Your Group Order', [
-    'The group link already contains your cart. You do **not** need to build another order.',
-    'Open the group-order link and select **Unlock Your Group Order**. Return to this ticket and press **I Unlocked My Group Order**.',
+  return buildUberEatsFlowEmbed(guild, '✅ Unlock Your Group Order', [
+    '**Step 3 of 6 · Cart & Checkout Total** ▰▰▰▱▱▱',
+    '',
+    '**Screenshot saved. One last step:**',
+    '1. Return to your Uber Eats group order and unlock it.',
+    '2. Come back here and press **I Unlocked My Group Order**.',
+    '',
+    'Keep the group unlocked. Staff reviews your cart next. Staff will also check the screenshot’s final Total.',
   ].join('\n'));
 }
 
