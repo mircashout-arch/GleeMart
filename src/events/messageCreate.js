@@ -381,8 +381,8 @@ async function handleUberEatsCheckoutFlow(message) {
     // The prompt is authoritative for this step. The DB stage is only a
     // fallback for tickets where the prompt history cannot be read.
     const isUberEatsScreenshot =
-      isTicketOwner
-      && (hasUberEatsScreenshotPrompt || flow.stage === 'awaiting_screenshot');
+      hasUberEatsScreenshotPrompt
+      || (isTicketOwner && flow.stage === 'awaiting_screenshot');
 
     if (!isUberEatsScreenshot) {
       logger.debug('Ignoring attachment outside Uber Eats customer screenshot step:', {
