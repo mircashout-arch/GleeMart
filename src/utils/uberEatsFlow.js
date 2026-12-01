@@ -39,8 +39,8 @@ export function buildUberEatsFulfillmentChoiceEmbed(guild, customerMention) {
 export function buildUberEatsFulfillmentButtons() {
   return [
     new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('ubereats_pickup').setLabel('Pickup · Save 50%').setStyle(ButtonStyle.Success).setEmoji('🏃'),
-      new ButtonBuilder().setCustomId('ubereats_delivery').setLabel('Delivery — 50% OFF').setStyle(ButtonStyle.Primary).setEmoji('🛵'),
+      new ButtonBuilder().setCustomId('ubereats_fulfillment_choice:pickup').setLabel('Pickup · Save 50%').setStyle(ButtonStyle.Success).setEmoji('🏃'),
+      new ButtonBuilder().setCustomId('ubereats_fulfillment_choice:delivery').setLabel('Delivery — 50% OFF').setStyle(ButtonStyle.Primary).setEmoji('🛵'),
     ),
     new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId('ubereats_fulfillment_help').setLabel('Help With This Step').setStyle(ButtonStyle.Secondary).setEmoji('🧑‍🤝‍🧑'),
@@ -79,19 +79,19 @@ export function buildUberEatsDeliveryDetailsEmbed(guild, details = {}) {
 export function buildUberEatsDeliveryDetailsButtons() {
   return [
     new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('ubereats_leave_at_door').setLabel('Leave at Door').setStyle(ButtonStyle.Secondary).setEmoji('🚪'),
-      new ButtonBuilder().setCustomId('ubereats_meet_at_door').setLabel('Meet at Door').setStyle(ButtonStyle.Secondary).setEmoji('🚪'),
+      new ButtonBuilder().setCustomId('ubereats_delivery_detail_button:leave_at_door').setLabel('Leave at Door').setStyle(ButtonStyle.Secondary).setEmoji('🚪'),
+      new ButtonBuilder().setCustomId('ubereats_delivery_detail_button:meet_at_door').setLabel('Meet at Door').setStyle(ButtonStyle.Secondary).setEmoji('🚪'),
     ),
     new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('ubereats_standard_delivery').setLabel('Standard Delivery').setStyle(ButtonStyle.Secondary).setEmoji('🚚'),
+      new ButtonBuilder().setCustomId('ubereats_delivery_detail_button:standard_delivery').setLabel('Standard Delivery').setStyle(ButtonStyle.Secondary).setEmoji('🚚'),
     ),
     new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('ubereats_start_over').setLabel('Start Over').setStyle(ButtonStyle.Danger).setEmoji('🔄'),
-      new ButtonBuilder().setCustomId('ubereats_edit_details').setLabel('Edit Details').setStyle(ButtonStyle.Secondary).setEmoji('✏️'),
+      new ButtonBuilder().setCustomId('ubereats_delivery_detail_button:start_over').setLabel('Start Over').setStyle(ButtonStyle.Danger).setEmoji('🔄'),
+      new ButtonBuilder().setCustomId('ubereats_delivery_detail_button:edit_details').setLabel('Edit Details').setStyle(ButtonStyle.Secondary).setEmoji('✏️'),
     ),
     new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('ubereats_remember_info').setLabel('Remember My Info').setStyle(ButtonStyle.Secondary).setEmoji('🧑‍🤝‍🧑'),
-      new ButtonBuilder().setCustomId('ubereats_continue_group_link').setLabel('Continue — Add Group Link').setStyle(ButtonStyle.Success).setEmoji('🛵'),
+      new ButtonBuilder().setCustomId('ubereats_delivery_detail_button:remember_info').setLabel('Remember My Info').setStyle(ButtonStyle.Secondary).setEmoji('🧑‍🤝‍🧑'),
+      new ButtonBuilder().setCustomId('ubereats_delivery_detail_button:continue_group_link').setLabel('Continue — Add Group Link').setStyle(ButtonStyle.Success).setEmoji('🛵'),
     ),
     new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId('ubereats_review_help').setLabel('Help With This Step').setStyle(ButtonStyle.Secondary).setEmoji('🧑‍🤝‍🧑'),
