@@ -602,7 +602,7 @@ const uberEatsGroupLinkModalHandler = {
         })],
         components: buildScreenshotButtons(),
       });
-      await interaction.editReply({ content: 'Step 1 complete. Step 2 has been posted in this ticket.' });
+      await interaction.editReply({ content: 'Order setup complete. Step 3 checkout screenshot instructions are now posted in this ticket.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_group_link' });
     }
