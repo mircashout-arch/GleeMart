@@ -282,16 +282,10 @@ async function handleLeveling(message, client) {
 }
 async function handleUberEatsCheckoutFlow(message) {
   try {
-    // Only an actual image attachment can trigger this flow. Check the
-    // attachment before doing any database work so unrelated middleware
-    // cannot silently block the customer-facing transition.
-    const imageAttachment = [...message.attachments.values()].find((attachment) => {
-      const contentType = String(attachment.contentType || '').toLowerCase();
-      const name = String(attachment.name || '').toLowerCase();
-      return contentType.startsWith('image/')
-        || /\.(png|jpe?g|webp|gif|heic|heif|bmp)$/i.test(name);
-    });
-    if (!imageAttachment) return false;
+    // In an Uber Eats ticket, any customer attachment is the checkout
+    // screenshot trigger. Do not depend on Discord's contentType or filename;
+    // those fields are not guaranteed for every screenshot upload/client.
+    if (!message.attachments?.size) return false;
 
     const ticketData = await getTicketData(message.guild.id, message.channel.id).catch((error) => {
       logger.warn('Could not load ticket data before Uber Eats screenshot handling:', {
@@ -338,9 +332,9 @@ async function handleUberEatsCheckoutFlow(message) {
       ticketOwnerId: ticketData.userId,
       hasUberEatsFlow: Boolean(ticketData.uberEatsFlow),
       flowStage: flow.stage || null,
-      attachmentId: imageAttachment.id,
-      attachmentName: imageAttachment.name || null,
-      attachmentContentType: imageAttachment.contentType || null,
+      attachmentId: [...message.attachments.values()][0]?.id || null,
+      attachmentName: [...message.attachments.values()][0]?.name || null,
+      attachmentContentType: [...message.attachments.values()][0]?.contentType || null,
     });
 
     // Re-post the customer's screenshot first. If the bot cannot re-upload
@@ -349,8 +343,8 @@ async function handleUberEatsCheckoutFlow(message) {
     try {
       await message.channel.send({
         files: [{
-          attachment: imageAttachment.url,
-          name: imageAttachment.name || 'uber-eats-checkout.png',
+          attachment: [...message.attachments.values()][0].url,
+          name: [...message.attachments.values()][0].name || 'uber-eats-checkout.png',
         }],
       });
     } catch (attachmentError) {
@@ -362,7 +356,7 @@ async function handleUberEatsCheckoutFlow(message) {
 
       await message.channel.send({
         embeds: [{
-          image: { url: imageAttachment.url },
+          image: { url: [...message.attachments.values()][0].url },
         }],
       }).catch((embedError) => {
         logger.warn('Could not post Uber Eats screenshot embed fallback:', {
@@ -394,7 +388,7 @@ async function handleUberEatsCheckoutFlow(message) {
     let ocrText = '';
     let extracted = null;
     try {
-      ocrText = await ocrImageUrl(imageAttachment.url);
+      ocrText = await ocrImageUrl([...message.attachments.values()][0].url);
       extracted = extractFinalTotalFromOcr(ocrText);
     } catch (ocrError) {
       logger.warn('Uber Eats checkout OCR failed:', {
@@ -419,7 +413,7 @@ async function handleUberEatsCheckoutFlow(message) {
         uberEatsFlow: {
           ...flow,
           stage: 'staff_review',
-          screenshotUrl: imageAttachment.url,
+          screenshotUrl: [...message.attachments.values()][0].url,
           screenshotSubmittedAt: new Date().toISOString(),
           ...(finalTotal == null ? {} : {
             finalTotal,
@@ -438,7 +432,7 @@ async function handleUberEatsCheckoutFlow(message) {
     }
 
     await message.channel.send({
-      embeds: [buildStaffReviewEmbed(message.guild, imageAttachment.url, {
+      embeds: [buildStaffReviewEmbed(message.guild, [...message.attachments.values()][0].url, {
         ...finalCheckoutDetails,
         groupLink: flow.groupLink,
         customerMention: '<@' + ticketData.userId + '>',
@@ -446,7 +440,7 @@ async function handleUberEatsCheckoutFlow(message) {
     });
 
     await message.channel.send({
-      embeds: [buildStaffCheckoutReviewEmbed(message.guild, imageAttachment.url)],
+      embeds: [buildStaffCheckoutReviewEmbed(message.guild, [...message.attachments.values()][0].url)],
       components: buildStaffReviewButtons(),
     });
 
