@@ -1012,17 +1012,28 @@ const uberEatsOrderPlacedModalHandler = {
       let parsed;
       try { parsed = new URL(trackingLink); } catch { parsed = null; }
       if (!parsed || !/^https?:$/i.test(parsed.protocol)) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please enter a valid tracking/order link.' });
-      if (parsed.href.length > 512) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The tracking link is too long for a Discord button. Please use the shorter Uber Eats share link.' });
       const updatedFlow = { ...flow, stage: 'order_placed', orderPlacedAt: new Date().toISOString(), orderPlacedBy: interaction.user.id, trackingLink: parsed.href };
-      await interaction.channel.send({ content: '<@' + context.ticketData.userId + '>', allowedMentions: { users: [context.ticketData.userId] }, embeds: [buildUberEatsOrderPlacedEmbed(interaction.guild, flow.customerTotal)], components: buildUberEatsOrderPlacedButtons(parsed.href) });
+      const fallback = { content: 'Your Uber Eats order has been placed.\nAmount paid: $' + Number(flow.customerTotal || 0).toFixed(2) + '\nTrack your order: <' + parsed.href + '>', allowedMentions: { parse: [] }, components: [{ type: 1, components: [{ type: 2, style: 1, custom_id: 'ubereats_review', label: 'Leave Review' }] }] };
+      if (fallback.content.length > 2000) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please use a shorter tracking link.' });
+      let posted;
+      try {
+        if (parsed.href.length > 512) posted = await interaction.channel.send(fallback);
+        else posted = await interaction.channel.send({ content: '<@' + context.ticketData.userId + '>', allowedMentions: { users: [context.ticketData.userId] }, embeds: [buildUberEatsOrderPlacedEmbed(interaction.guild, flow.customerTotal)], components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Track', url: parsed.href }, { type: 2, style: 1, custom_id: 'ubereats_review', label: 'Leave Review' }] }] });
+      } catch (error) {
+        if (Number(error.code) !== 50035 || parsed.href.length > 512) throw error;
+        posted = await interaction.channel.send(fallback);
+      }
+      updatedFlow.trackingMessageId = posted.id;
       await saveTicketData(interaction.guildId, interaction.channelId, { ...context.ticketData, uberEatsFlow: updatedFlow });
       if (flow.placingMessageId) {
         const placingMessage = await interaction.channel.messages.fetch(flow.placingMessageId).catch(() => null);
         await placingMessage?.edit({ components: [] }).catch(() => null);
       }
+      try {
       const proofChannel = await getGmChannel(client, interaction.guild, 'proof');
       if (proofChannel?.isTextBased()) await proofChannel.send({ embeds: [buildUberEatsProofEmbed(interaction.guild, { ...flow, userId: context.ticketData.userId }, trackingLink)] }).catch((error) => logger.warn('Could not post Uber Eats proof:', { error: error.message }));
-      await interaction.editReply({ content: 'Order marked placed. Tracking link posted to the customer and proof channel.' });
+      } catch (error) { logger.warn('Could not post Uber Eats proof:', { error: error.message }); }
+      await interaction.editReply({ content: 'Order marked placed. Tracking link posted to the customer.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'modal', customId: interaction.customId, handler: 'ubereats_order_placed' });
     }
