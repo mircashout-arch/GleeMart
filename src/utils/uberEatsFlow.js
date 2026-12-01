@@ -252,7 +252,7 @@ export function buildRetryScreenshotEmbed(guild) {
 
 export function buildGroupLinkReceivedEmbed(guild, groupLink = null, details = {}, screenshotUrl = null) {
   const embed = buildUberEatsFlowEmbed(guild, '✅ Unlock Your Group Order', [
-    '**Step 3 of 6 · Cart & Checkout Total** ▰▰▰▱▱▱',
+    '**Step 4 of 6 · Unlock Group Order** ▰▰▰▰▱▱',
     '',
     '**Screenshot saved. One last step:**',
     '1. Return to your Uber Eats group order and unlock it.',
