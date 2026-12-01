@@ -412,7 +412,7 @@ async function handleUberEatsCheckoutFlow(message) {
         ...ticketData,
         uberEatsFlow: {
           ...flow,
-          stage: 'staff_review',
+          stage: 'awaiting_unlock',
           screenshotUrl: [...message.attachments.values()][0].url,
           screenshotSubmittedAt: new Date().toISOString(),
           ...(finalTotal == null ? {} : {
@@ -431,19 +431,9 @@ async function handleUberEatsCheckoutFlow(message) {
       });
     }
 
-    await message.channel.send({
-      embeds: [buildStaffReviewEmbed(message.guild, [...message.attachments.values()][0].url, {
-        ...finalCheckoutDetails,
-        groupLink: flow.groupLink,
-        customerMention: '<@' + ticketData.userId + '>',
-      })],
-    });
-
-    await message.channel.send({
-      embeds: [buildStaffCheckoutReviewEmbed(message.guild, [...message.attachments.values()][0].url)],
-      components: buildStaffReviewButtons(),
-    });
-
+    // Do NOT post staff review yet. The reference flow keeps the customer on
+    // the unlock step until they explicitly confirm the group order is unlocked.
+    // Staff review is posted by the unlock button handler.
     return true;
   } catch (error) {
     logger.error('Error handling Uber Eats checkout flow:', {

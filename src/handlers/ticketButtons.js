@@ -694,29 +694,40 @@ const uberEatsGroupUnlockHandler = {
       if (!(await ensureGuildContext(interaction))) return;
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const context = await assertUberEatsCustomer(interaction, client, 'confirm that you unlocked the group order');
-      if (context.ticketData.uberEatsFlow?.stage !== 'staff_review') {
+      const flow = context.ticketData.uberEatsFlow || {};
+      if (!['awaiting_unlock', 'staff_review'].includes(flow.stage)) {
         return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The group-order unlock step is not currently available.' });
       }
 
+      const updatedFlow = {
+        ...flow,
+        stage: 'staff_review',
+        unlockedAt: new Date().toISOString(),
+      };
+
       await saveTicketData(interaction.guildId, interaction.channelId, {
         ...context.ticketData,
-        uberEatsFlow: {
-          ...(context.ticketData.uberEatsFlow || {}),
-          stage: 'staff_review',
-          unlockedAt: new Date().toISOString(),
-        },
+        uberEatsFlow: updatedFlow,
       });
 
-      const updatedFlow = context.ticketData.uberEatsFlow || {};
+      // The customer screenshot was already posted above the unlock prompt.
+      // After the customer confirms the unlock, move to the exact staff-review
+      // layout: screenshot + cart review + staff controls.
       await interaction.channel.send({
-        embeds: [buildGroupLinkReceivedEmbed(interaction.guild, updatedFlow.groupLink, {
-          restaurant: updatedFlow.restaurantName,
-          address: updatedFlow.deliveryAddress,
-          phone: updatedFlow.phone,
+        embeds: [buildStaffReviewEmbed(interaction.guild, updatedFlow.screenshotUrl, {
+          restaurant: updatedFlow.checkoutDetails?.restaurant || updatedFlow.restaurantName,
+          address: updatedFlow.checkoutDetails?.address || updatedFlow.deliveryAddress,
+          phone: updatedFlow.checkoutDetails?.phone || updatedFlow.phone,
+          groupLink: updatedFlow.groupLink,
           customerMention: `<@${context.ticketData.userId}>`,
-        }, updatedFlow.screenshotUrl)],
-        components: buildUnlockButtons(),
+        })],
       });
+
+      await interaction.channel.send({
+        embeds: [buildStaffCheckoutReviewEmbed(interaction.guild, updatedFlow.screenshotUrl)],
+        components: buildStaffReviewButtons(),
+      });
+
       await interaction.editReply({ content: 'Step 3 complete. Staff review is now available.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_group_unlock' });
