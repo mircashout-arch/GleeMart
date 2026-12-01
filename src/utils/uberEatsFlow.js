@@ -64,12 +64,9 @@ export function buildReviewHelpEmbed(guild) {
 }
 
 export function buildScreenshotPromptEmbed(guild) {
-  return buildUberEatsFlowEmbed(guild, 'Checkout Screenshot', [
-    '**I Unlocked My Group Order** has been confirmed.',
-    '',
-    'Now continue to checkout in Uber Eats and send a **clear screenshot showing the final Total, fees, and taxes** in this ticket.',
-    '',
-    'Do **not** place the order yet. GleeMart will read the checkout total from your screenshot and calculate your **50% OFF** price automatically.',
+  return buildUberEatsFlowEmbed(guild, 'Step 3 — Send your checkout screenshot', [
+    'After unlocking, continue to checkout and send a **clear screenshot showing the final Total, fees, and taxes**.',
+    'GleeMart will read the total automatically and calculate your **50% OFF** price.',
   ].join('\n'));
 }
 
@@ -82,14 +79,13 @@ export function buildStaffReviewEmbed(guild, screenshotUrl = null) {
 }
 
 export function buildPaymentResultEmbed(guild, finalTotal, customerTotal) {
-  return buildUberEatsFlowEmbed(guild, 'GleeMart · Uber Eats Total', [
+  return buildUberEatsFlowEmbed(guild, 'Step 4 — Payment', [
     '**Uber Eats Final Total:** $' + finalTotal.toFixed(2),
     '**50% OFF:** $' + (finalTotal * 0.5).toFixed(2),
     '**GleeMart Price / Amount You Pay:** $' + customerTotal.toFixed(2),
-    '',
     '**Accepted Payment Methods:** ' + UBER_EATS_PAYMENT_METHODS,
-    '',
-    'GleeMart staff will ask how you would like to pay. Pay using the method staff provides, then wait for staff to confirm that your payment was received.',
+    'Staff will ask how you would like to pay. Pay using the method staff provides, then wait for staff to confirm that your payment was received.',
+    '**50% OFF before rounding** • **Delivery only** • **Minimum $30**',
   ].join('\n'));
 }
 
@@ -102,14 +98,9 @@ export function buildRetryScreenshotEmbed(guild) {
 }
 
 export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
-  return buildUberEatsFlowEmbed(guild, 'Group Order Received', [
-    'Your Uber Eats group-order link has been received. The cart is already attached to that group order.',
-    '',
-    '**Next Step**',
-    'Open the group-order link you submitted and select **Unlock Your Group Order**. Continue with the items already in the group order until you reach checkout.',
-    '',
-    '**Then send a clear screenshot of the Uber Eats checkout page showing the final Total, fees, and taxes in this ticket.**',
-    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **50% OFF** price automatically.',
+  return buildUberEatsFlowEmbed(guild, 'Step 2 — Unlock Your Group Order', [
+    'The group link already contains your cart. You do **not** need to build another order.',
+    'Open the group-order link and select **Unlock Your Group Order**. Return to this ticket and press **I Unlocked My Group Order**.',
   ].join('\n'));
 }
 

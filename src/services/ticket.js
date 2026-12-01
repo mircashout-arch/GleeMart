@@ -33,34 +33,19 @@ function resolveGuildEmoji(guild, emojiId, fallback) {
 
 function buildUberEatsDeliveryGuideMessage(guild) {
   const uberEatsLogo = resolveGuildEmoji(guild, UBER_EATS_LOGO_EMOJI_ID, '🛵');
-  const cartEmoji = resolveGuildEmoji(guild, UBER_EATS_CART_EMOJI_ID, '🛒');
 
   const embed = new EmbedBuilder()
     .setAuthor({
       name: 'GleeMart — Uber Eats Order Setup',
       iconURL: guild.client.user?.displayAvatarURL({ extension: 'png', size: 128 }),
     })
-    .setTitle('Delivery Checkout — Guided Order')
+    .setTitle('Step 1 — Send your Uber Eats group link')
     .setDescription(
       [
         `${uberEatsLogo} **50% OFF Uber Eats — Delivery Only**`,
-        '',
         '**Minimum order: $30**',
-        '',
-        '**Step 1 — Send your Uber Eats group link**',
         'Send the group-order link that contains the cart you want to check out.',
-        '',
-        '**Step 2 — Unlock your group order**',
-        `${cartEmoji} The group link already contains your cart. You do **not** need to build another order.`,
-        'Open the group-order link and select **Unlock Your Group Order**. Return to this ticket and press **I Unlocked My Group Order**.',
-        '',
-        '**Step 3 — Send your checkout screenshot**',
-        'After unlocking, continue to checkout and send a **clear screenshot showing the final Total, fees, and taxes**. GleeMart will read the total automatically and calculate your **50% OFF** price.',
-        '',
-        '**Step 4 — GleeMart handles the next part**',
-        'Staff will review the checkout total, verify the cart details, and provide payment instructions through Chime, Zelle, or Crypto.',
-        '**50% OFF before rounding** • **Delivery only** • **Minimum $30**',
-      ].join('\\n')
+      ].join('\n')
     )
     .setColor('#00D084')
     .setFooter({ text: 'GleeMart • Uber Eats Delivery' });
@@ -251,8 +236,8 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
     const embed = createEmbed({
       title: isUberEatsTicket ? 'GleeMart — Uber Eats Delivery Order' : `Ticket #${ticketNumber}`,
       description: isUberEatsTicket
-        ? `${member.toString()}, welcome to GleeMart. Your Uber Eats delivery order is ready to begin.\\n\\n**Minimum order:** $30\\n**Discount:** 50% OFF\\n**Payment:** Chime • Zelle • Crypto`
-        : `${member.toString()}, thanks for creating a ticket!\\n\\n**Reason:** ${reason}\\n**Priority:** ${priorityInfo.emoji} ${priorityInfo.label}`,
+        ? `${member.toString()}, welcome to GleeMart. Your Uber Eats delivery order is ready to begin.`
+        : `${member.toString()}, thanks for creating a ticket!\n\n**Reason:** ${reason}\n**Priority:** ${priorityInfo.emoji} ${priorityInfo.label}`,
       color: isUberEatsTicket ? '#00D084' : priorityInfo.color,
       fields: [
         { name: 'Status', value: '🟢 Open', inline: true },

@@ -38,10 +38,8 @@ export function buildUberEatsOrderPlacedButtons(trackingUrl) {
 export function buildUberEatsOrderPlacedEmbed(guild, customerTotal) {
   return buildUberEatsFlowEmbed(guild, '✅ Uber Eats Order Placed', [
     'Your Uber Eats order has been placed successfully.',
-    '',
     '**Amount Paid:** $' + Number(customerTotal || 0).toFixed(2),
     '**Status:** Order placed — use **⚡️ Track** below to follow your order.',
-    '',
     'Thank you for ordering with GleeMart. Please leave a review using the button below.',
   ].join('\n'));
 }
@@ -49,12 +47,9 @@ export function buildUberEatsOrderPlacedEmbed(guild, customerTotal) {
 export function buildUberEatsPlacingOrderEmbed(guild, customerTotal) {
   return buildUberEatsFlowEmbed(guild, '💵 Payment Confirmed · Placing Your Order', [
     '**Payment has been confirmed.**',
-    '',
     'GleeMart staff is now placing your Uber Eats order.',
     '**Please wait while your order is being placed.**',
-    '',
     '**Amount Paid:** $' + Number(customerTotal || 0).toFixed(2),
-    '',
     'If the order wait reaches **1 hour**, you will receive options to continue waiting or save the paid amount as credit for a future order.',
   ].join('\n'));
 }
@@ -75,7 +70,6 @@ export function buildUberEatsProofEmbed(guild, flow, trackingUrl) {
 export function buildUberEatsReviewEmbed(guild, review, userId) {
   return buildUberEatsFlowEmbed(guild, '⭐ New Uber Eats Review', [
     '**Customer:** <@' + userId + '>',
-    '',
-    review.trim(),
+    'Review: ' + review.trim(),
   ].join('\n'));
 }
