@@ -55,7 +55,7 @@ function buildUberEatsDeliveryGuideMessage(guild) {
         '',
         '🧑‍🤝‍🧑 **Your Team**',
         'GleeMart staff will guide you through the order and confirm your price before payment.',
-      ].join('\\n')
+      ].join('\n')
     )
     .setColor('#00D084')
     .setFooter({ text: 'GleeMart • Uber Eats • Review • Progress saved automatically' });
