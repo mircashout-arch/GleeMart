@@ -55,15 +55,27 @@ export function buildUberEatsPlacingOrderEmbed(guild, customerTotal) {
 }
 
 export function buildUberEatsProofEmbed(guild, flow, trackingUrl) {
-  const orderDetails = flow?.orderDetails?.trim() || 'Order details were provided in the ticket.';
-  const embed = buildUberEatsFlowEmbed(guild, '🍔 Uber Eats Order Proof', [
-    '**Customer:** <@' + flow.userId + '>',
-    '**Order:** ' + orderDetails,
-    '**Original Uber Eats Total:** $' + Number(flow.finalTotal || 0).toFixed(2),
-    '**GleeMart 50% OFF Price:** $' + Number(flow.customerTotal || 0).toFixed(2),
-    '**Tracking:** ' + trackingUrl,
-  ].join('\n'));
-  if (flow?.screenshotUrl) embed.setImage(flow.screenshotUrl);
+  const total = Number(flow.finalTotal || 0);
+  const paid = Number(flow.customerTotal || 0);
+  const saved = Math.max(0, total - paid);
+  const restaurant = String(flow.restaurantName || flow.restaurant || flow.deliveryDetails?.restaurantName || flow.details?.restaurantName || 'Uber Eats').slice(0, 200);
+  const placed = Math.floor(Date.now() / 1000);
+  const items = Array.isArray(flow.items) ? flow.items.map(item => typeof item === 'string' ? item : item?.name).filter(Boolean).join('\n').slice(0, 1024) : '';
+  const embed = buildUberEatsFlowEmbed(guild, '✅ ' + restaurant, [
+    '**Uber Eats · ' + (flow.fulfillment === 'pickup' ? 'Pickup' : 'Delivery') + '**',
+    '',
+    '🛒 **Order placed.** Saved $' + saved.toFixed(2) + ' on this order.',
+    'Open a ticket to start your own order.',
+  ].join('\n')).setAuthor({ name: 'GleeMart · Order Confirmed' })
+    .addFields(
+      { name: '🛒 Cart Total', value: '$' + total.toFixed(2) },
+      { name: '💰 Customer Paid', value: '$' + paid.toFixed(2) },
+      { name: '💸 Total Saved', value: '$' + saved.toFixed(2) },
+      { name: '📦 Status', value: '✅ Placed' },
+      { name: '🎟️ Discount', value: (total > 0 ? Math.round(saved / total * 100) : 0) + '% OFF' },
+      { name: '🕒 Placed', value: '<t:' + placed + ':R>' },
+      { name: '🍴 Items Ordered', value: items || 'Item details not available' },
+    );
   return embed;
 }
 
