@@ -333,35 +333,33 @@ async function handleUberEatsCheckoutFlow(message) {
     const authorId = String(message.author.id);
     const ticketOwnerId = ticketData?.userId ? String(ticketData.userId) : null;
     const isTicketOwner = ticketOwnerId === authorId;
+    const flow = ticketData?.uberEatsFlow || {};
 
-    // Ticket creation gives the customer an individual View/Send overwrite.
-    // Combine that with the exact screenshot prompt. This identifies the
-    // customer upload without depending on the parent category's name.
-    const memberOverwrite = message.channel.permissionOverwrites.cache.get(message.author.id);
-    const hasCustomerTicketPermissions = Boolean(
-      memberOverwrite
-      && memberOverwrite.allow.has('ViewChannel')
-      && memberOverwrite.allow.has('SendMessages')
-      && memberOverwrite.allow.has('AttachFiles')
-    );
-
+    // IMPORTANT: the image itself is NOT validated. At the checkout
+    // screenshot step, any photo/image attachment from the ticket customer
+    // is the trigger. It does not matter whether Discord reports PNG/JPEG,
+    // gives a filename, gives a MIME type, or whether OCR can read it.
+    //
+    // The only identity/state checks are:
+    //   1. this is the customer who owns the ticket, and
+    //   2. this ticket is waiting for the checkout screenshot.
+    //
+    // Staff attachments must never trigger this customer transition.
     const isUberEatsScreenshot =
       isTicketOwner
-      || (hasUberEatsScreenshotPrompt && hasCustomerTicketPermissions);
+      && flow.stage === 'awaiting_screenshot';
 
     if (!isUberEatsScreenshot) {
-      logger.debug('Ignoring attachment because it is not an Uber Eats checkout screenshot:', {
+      logger.debug('Ignoring attachment outside Uber Eats customer screenshot step:', {
         guildId: message.guild.id,
         channelId: message.channel.id,
         userId: authorId,
         hasPrompt: hasUberEatsScreenshotPrompt,
-        hasCustomerTicketPermissions,
         ticketOwnerId,
+        flowStage: flow.stage || null,
       });
       return false;
     }
-
-    const flow = ticketData?.uberEatsFlow || {};
 
     logger.info('Uber Eats checkout screenshot accepted:', {
       guildId: message.guild.id,
