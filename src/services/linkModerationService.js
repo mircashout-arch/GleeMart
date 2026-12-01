@@ -1,5 +1,6 @@
 import { logEvent, EVENT_TYPES } from './loggingService.js';
 import { logger } from '../utils/logger.js';
+import { getTicketData } from '../utils/database.js';
 
 const STAFF_ROLE_NAME = /staff/i;
 const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>()]+|(?<![@\w])(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>()]*)?/gi;
