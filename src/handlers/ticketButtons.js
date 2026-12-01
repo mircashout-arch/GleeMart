@@ -289,7 +289,8 @@ const closeTicketHandler = {
 
 const uberEatsFulfillmentHandler = {
   name: 'ubereats_fulfillment_choice',
-  async execute(interaction, client, fulfillmentType) {
+  async execute(interaction, client, args) {
+    const fulfillmentType = args?.[0];
     try {
       if (!(await ensureGuildContext(interaction))) return;
       if (!['pickup', 'delivery'].includes(fulfillmentType)) {
@@ -414,7 +415,8 @@ const uberEatsFulfillmentHelpHandler = {
 
 const uberEatsDeliveryDetailButtonHandler = {
   name: 'ubereats_delivery_detail_button',
-  async execute(interaction, client, action) {
+  async execute(interaction, client, args) {
+    const action = args?.[0];
     try {
       if (!(await ensureGuildContext(interaction))) return;
       const context = await assertUberEatsCustomer(interaction, client, 'update your delivery details');
