@@ -69,7 +69,7 @@ export function buildScreenshotPromptEmbed(guild) {
     '',
     'Now continue to checkout in Uber Eats and send a **clear screenshot showing the final Total, fees, and taxes** in this ticket.',
     '',
-    'Do **not** place the order yet. GleeMart will read the checkout total from your screenshot and calculate your **60% OFF** price automatically.',
+    'Do **not** place the order yet. GleeMart will read the checkout total from your screenshot and calculate your **50% OFF** price automatically.',
   ].join('\n'));
 }
 
@@ -84,12 +84,12 @@ export function buildStaffReviewEmbed(guild, screenshotUrl = null) {
 export function buildPaymentResultEmbed(guild, finalTotal, customerTotal) {
   return buildUberEatsFlowEmbed(guild, 'GleeMart · Uber Eats Total', [
     '**Uber Eats Final Total:** $' + finalTotal.toFixed(2),
-    '**60% OFF:** $' + (finalTotal * 0.6).toFixed(2),
+    '**50% OFF:** $' + (finalTotal * 0.5).toFixed(2),
     '**GleeMart Price / Amount You Pay:** $' + customerTotal.toFixed(2),
     '',
     '**Accepted Payment Methods:** ' + UBER_EATS_PAYMENT_METHODS,
     '',
-    'GleeMart staff will provide the payment information through the accepted payment methods above. Please wait for staff to confirm the payment details before sending payment.',
+    'GleeMart staff will ask how you would like to pay. Pay using the method staff provides, then wait for staff to confirm that your payment was received.',
   ].join('\n'));
 }
 
@@ -109,7 +109,7 @@ export function buildGroupLinkReceivedEmbed(guild, groupLink = null) {
     'Open the group-order link you submitted and select **Unlock Your Group Order**. Continue with the items already in the group order until you reach checkout.',
     '',
     '**Then send a clear screenshot of the Uber Eats checkout page showing the final Total, fees, and taxes in this ticket.**',
-    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **60% OFF** price automatically.',
+    'Do **not** place the order yet. GleeMart will read the final Total from the screenshot and calculate your **50% OFF** price automatically.',
   ].join('\n'));
 }
 

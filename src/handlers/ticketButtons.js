@@ -2,6 +2,8 @@ import { ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, Attac
 import { createEmbed, successEmbed } from '../utils/embeds.js';
 import { createTicket, closeTicket, claimTicket, updateTicketPriority } from '../services/ticket.js';
 import { getTicketData, saveTicketData } from '../utils/database.js';
+import { getState, updateState } from '../services/gleemart/state.js';
+import { getGmChannel } from '../services/gleemart/common.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
 import { logTicketEvent, logUberEatsGroupLink } from '../utils/ticket/ticketLogging.js';
 import { logger } from '../utils/logger.js';
@@ -21,6 +23,16 @@ import {
   buildUberEatsFlowEmbed,
   buildRetryScreenshotEmbed,
 } from '../utils/uberEatsFlow.js';
+import {
+  buildUberEatsPaymentConfirmationButtons,
+  buildUberEatsHourWaitButtons,
+  buildUberEatsOrderPlacedButtons,
+  buildUberEatsOrderPlacedStaffButton,
+  buildUberEatsOrderPlacedEmbed,
+  buildUberEatsPlacingOrderEmbed,
+  buildUberEatsProofEmbed,
+  buildUberEatsReviewEmbed,
+} from '../utils/uberEatsFlowExtras.js';
 
 function escapeHtml(text) {
   if (!text) return '';
@@ -443,6 +455,191 @@ const uberEatsStaffVerifyHandler = {
       await interaction.editReply({ content: 'Cart details marked as verified.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_staff_verify' });
+    }
+  },
+};
+
+const uberEatsPaymentConfirmedHandler = {
+  name: 'ubereats_payment_confirmed',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const context = await assertTicketPermission(interaction, client, 'confirm that the customer payment was received', {}, 5000);
+      const flow = context.ticketData.uberEatsFlow || {};
+      if (flow.stage !== 'verified') return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Payment can only be confirmed after the cart has been verified and the customer has been given the payment amount.' });
+      const paymentConfirmedAt = new Date().toISOString();
+      const updatedTicket = { ...context.ticketData, uberEatsFlow: { ...flow, stage: 'placing_order', paymentConfirmedAt, paymentConfirmedBy: interaction.user.id } };
+      await saveTicketData(interaction.guildId, interaction.channelId, updatedTicket);
+      const placingMessage = await interaction.channel.send({
+        embeds: [buildUberEatsPlacingOrderEmbed(interaction.guild, flow.customerTotal)],
+        components: buildUberEatsOrderPlacedStaffButton(),
+      });
+      await saveTicketData(interaction.guildId, interaction.channelId, { ...updatedTicket, uberEatsFlow: { ...updatedTicket.uberEatsFlow, placingMessageId: placingMessage.id } });
+      setTimeout(async () => {
+        try {
+          const latest = await getTicketData(interaction.guildId, interaction.channelId);
+          const latestFlow = latest?.uberEatsFlow;
+          if (!latestFlow || !['placing_order', 'waiting_longer'].includes(latestFlow.stage)) return;
+          if (Date.now() - new Date(latestFlow.paymentConfirmedAt).getTime() < 60 * 60 * 1000) return;
+          await interaction.channel.send({
+            embeds: [buildUberEatsFlowEmbed(interaction.guild, '⏰ 1 Hour Order Wait', 'Your order has been waiting for over **1 hour**. Choose below whether you want GleeMart to keep waiting or save the amount you paid as credit for a future order.')],
+            components: buildUberEatsHourWaitButtons(),
+          });
+        } catch (error) {
+          logger.warn('Could not post Uber Eats 1-hour wait options:', { error: error.message });
+        }
+      }, 60 * 60 * 1000);
+      await interaction.editReply({ content: 'Payment confirmed. The order is now being placed.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_payment_confirmed' });
+    }
+  },
+};
+
+const uberEatsWaitHandler = {
+  name: 'ubereats_wait',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const context = await assertUberEatsCustomer(interaction, client, 'choose to keep waiting');
+      const flow = context.ticketData.uberEatsFlow || {};
+      if (!flow.paymentConfirmedAt || !['placing_order', 'waiting_longer'].includes(flow.stage)) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The 1-hour wait option is not available for this order.' });
+      if (Date.now() - new Date(flow.paymentConfirmedAt).getTime() < 60 * 60 * 1000) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The wait options become available after the order has been waiting for 1 hour.' });
+      await saveTicketData(interaction.guildId, interaction.channelId, { ...context.ticketData, uberEatsFlow: { ...flow, stage: 'waiting_longer', choseWaitAt: new Date().toISOString() } });
+      await interaction.channel.send({ content: '<@' + interaction.user.id + '>', allowedMentions: { users: [interaction.user.id] }, embeds: [buildUberEatsFlowEmbed(interaction.guild, '⏳ Waiting Longer', 'You chose to keep waiting. GleeMart will continue working on the order. Staff will update you in this ticket when the order is placed.')] });
+      await interaction.editReply({ content: 'You chose to keep waiting.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_wait' });
+    }
+  },
+};
+
+const uberEatsSaveCreditHandler = {
+  name: 'ubereats_save_credit',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const context = await assertUberEatsCustomer(interaction, client, 'save the payment as credit');
+      const flow = context.ticketData.uberEatsFlow || {};
+      if (!flow.customerTotal || !flow.paymentConfirmedAt || !['placing_order', 'waiting_longer'].includes(flow.stage)) {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Credit cannot be saved for this order.' });
+      }
+      if (Date.now() - new Date(flow.paymentConfirmedAt).getTime() < 60 * 60 * 1000) {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The credit option becomes available after the order has been waiting for 1 hour.' });
+      }
+      const amount = Number(flow.customerTotal);
+      await updateState(client, interaction.guildId, (state) => {
+        state.uberEatsCredits = state.uberEatsCredits || {};
+        state.uberEatsCredits[interaction.user.id] = Math.round(((state.uberEatsCredits[interaction.user.id] || 0) + amount) * 100) / 100;
+      });
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        uberEatsFlow: {
+          ...flow,
+          stage: 'credit_saved',
+          creditSavedAt: new Date().toISOString(),
+          creditAmount: amount,
+        },
+      });
+      await interaction.channel.send({
+        content: '<@' + interaction.user.id + '>',
+        allowedMentions: { users: [interaction.user.id] },
+        embeds: [buildUberEatsFlowEmbed(interaction.guild, '💳 Payment Saved as Credit', 'Your **$' + amount.toFixed(2) + '** payment has been saved as GleeMart credit for a future Uber Eats order.')],
+      });
+      await interaction.editReply({ content: 'Saved $' + amount.toFixed(2) + ' as credit.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_save_credit' });
+    }
+  },
+};
+
+const uberEatsOrderPlacedHandler = {
+  name: 'ubereats_order_placed',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      const context = await assertTicketPermission(interaction, client, 'mark the order as placed', {}, 5000);
+      const flow = context.ticketData.uberEatsFlow || {};
+      if (!['placing_order', 'waiting_longer'].includes(flow.stage)) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The order must be paid and in the placement stage before it can be marked placed.' });
+      const modal = new ModalBuilder().setCustomId('ubereats_order_placed_modal').setTitle('Uber Eats Order Placed');
+      const linkInput = new TextInputBuilder().setCustomId('tracking_link').setLabel('Uber Eats tracking order link').setStyle(TextInputStyle.Short).setPlaceholder('Paste the Uber Eats tracking/order link').setRequired(true).setMaxLength(1000);
+      modal.addComponents(new ActionRowBuilder().addComponents(linkInput));
+      await interaction.showModal(modal);
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_order_placed' });
+    }
+  },
+};
+
+const uberEatsReviewHandler = {
+  name: 'ubereats_review',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      const context = await assertUberEatsCustomer(interaction, client, 'leave a review');
+      const flow = context.ticketData.uberEatsFlow || {};
+      if (flow.stage !== 'order_placed') return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The review button is available after the order is placed.' });
+      const modal = new ModalBuilder().setCustomId('ubereats_review_modal').setTitle('Leave an Uber Eats Review');
+      const reviewInput = new TextInputBuilder().setCustomId('review').setLabel('Your review').setStyle(TextInputStyle.Paragraph).setPlaceholder('Tell us how your GleeMart Uber Eats order went...').setRequired(true).setMaxLength(1000);
+      modal.addComponents(new ActionRowBuilder().addComponents(reviewInput));
+      await interaction.showModal(modal);
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_review' });
+    }
+  },
+};
+
+const uberEatsOrderPlacedModalHandler = {
+  name: 'ubereats_order_placed_modal',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const context = await assertTicketPermission(interaction, client, 'submit the order tracking link', {}, 5000);
+      const flow = context.ticketData.uberEatsFlow || {};
+      if (!['placing_order', 'waiting_longer'].includes(flow.stage)) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'This Uber Eats order is not currently waiting to be marked as placed.' });
+      const trackingLink = interaction.fields.getTextInputValue('tracking_link').replace(/[\u200B-\u200D\uFEFF]/g, '').trim().replace(/^<|>$/g, '');
+      let parsed;
+      try { parsed = new URL(trackingLink); } catch { parsed = null; }
+      if (!parsed || !/^https?:$/i.test(parsed.protocol)) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please enter a valid tracking/order link.' });
+      const updatedFlow = { ...flow, stage: 'order_placed', orderPlacedAt: new Date().toISOString(), orderPlacedBy: interaction.user.id, trackingLink };
+      await saveTicketData(interaction.guildId, interaction.channelId, { ...context.ticketData, uberEatsFlow: updatedFlow });
+      if (flow.placingMessageId) {
+        const placingMessage = await interaction.channel.messages.fetch(flow.placingMessageId).catch(() => null);
+        await placingMessage?.edit({ components: [] }).catch(() => null);
+      }
+      await interaction.channel.send({ content: '<@' + context.ticketData.userId + '>', allowedMentions: { users: [context.ticketData.userId] }, embeds: [buildUberEatsOrderPlacedEmbed(interaction.guild, flow.customerTotal)], components: buildUberEatsOrderPlacedButtons(trackingLink) });
+      const proofChannel = await getGmChannel(client, interaction.guild, 'proof');
+      if (proofChannel?.isTextBased()) await proofChannel.send({ embeds: [buildUberEatsProofEmbed(interaction.guild, { ...flow, userId: context.ticketData.userId }, trackingLink)] }).catch((error) => logger.warn('Could not post Uber Eats proof:', { error: error.message }));
+      await interaction.editReply({ content: 'Order marked placed. Tracking link posted to the customer and proof channel.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'modal', customId: interaction.customId, handler: 'ubereats_order_placed' });
+    }
+  },
+};
+
+const uberEatsReviewModalHandler = {
+  name: 'ubereats_review_modal',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const context = await assertUberEatsCustomer(interaction, client, 'submit a review');
+      const flow = context.ticketData.uberEatsFlow || {};
+      if (flow.stage !== 'order_placed') return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The review form is only available after the order is placed.' });
+      if (flow.reviewSubmittedAt) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'You already submitted a review for this order.' });
+      const review = interaction.fields.getTextInputValue('review').trim();
+      if (!review) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please write a review before submitting.' });
+      const vouchesChannel = await getGmChannel(client, interaction.guild, 'vouches');
+      if (!vouchesChannel?.isTextBased()) return await replyUserError(interaction, { type: ErrorTypes.CONFIGURATION, message: 'The review channel is unavailable. Please contact staff.' });
+      await vouchesChannel.send({ embeds: [buildUberEatsReviewEmbed(interaction.guild, review, interaction.user.id)] });
+      await saveTicketData(interaction.guildId, interaction.channelId, { ...context.ticketData, uberEatsFlow: { ...flow, reviewSubmittedAt: new Date().toISOString(), reviewText: review } });
+      await interaction.editReply({ content: '⭐ Your review has been submitted. Thank you for ordering with GleeMart!' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'modal', customId: 'ubereats_review_modal', handler: 'ubereats_review' });
     }
   },
 };
@@ -934,6 +1131,13 @@ export {
   uberEatsGroupUnlockHelpHandler,
   uberEatsReviewHelpHandler,
   uberEatsStaffVerifyHandler,
+  uberEatsPaymentConfirmedHandler,
+  uberEatsWaitHandler,
+  uberEatsSaveCreditHandler,
+  uberEatsOrderPlacedHandler,
+  uberEatsReviewHandler,
+  uberEatsOrderPlacedModalHandler,
+  uberEatsReviewModalHandler,
   uberEatsStaffDeclineHandler,
   uberEatsStaffRequestScreenshotHandler,
   uberEatsEditOrderDetailsHandler,

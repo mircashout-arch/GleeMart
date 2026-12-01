@@ -309,7 +309,7 @@ async function handleUberEatsCheckoutFlow(message) {
       }
 
       const finalTotal = extracted.amount;
-      const customerTotal = Math.round(finalTotal * 0.4 * 100) / 100;
+      const customerTotal = Math.round(finalTotal * 0.5 * 100) / 100;
 
       await saveTicketData(message.guild.id, message.channel.id, {
         ...ticketData,
