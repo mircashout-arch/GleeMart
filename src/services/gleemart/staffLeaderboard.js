@@ -64,7 +64,7 @@ async function getWeek(client, guildId, start = getWeekStart()) {
 }
 
 async function saveWeek(client, guildId, start, data) {
-  await client.db.set(WEEK_KEY(guildId, start.toISOString().slice(0, 10)), data);
+  await client.db.set(WEEK_KEY(guildId, start), data);
 }
 
 function isEligibleUberEatsTicket(channel, ticketData) {
