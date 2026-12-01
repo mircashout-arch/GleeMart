@@ -1,6 +1,6 @@
-import { MessageFlags } from 'discord.js';
+import { MessageFlags, EmbedBuilder } from 'discord.js';
 import { getState, updateState } from '../../../services/gleemart/state.js';
-import { isStaff, gmLog } from '../../../services/gleemart/common.js';
+import { isStaff, gmLog, getGmChannel } from '../../../services/gleemart/common.js';
 import { LYFT_RIDE_TYPES } from '../../../services/gleemart/config.js';
 import * as lyft from '../../../services/gleemart/lyft.js';
 import { completionMessage, vouchModal, skipProof } from '../../../services/gleemart/vouches.js';
@@ -65,6 +65,30 @@ const lyftBooked = { name: 'lyft_booked', async execute(i, client) {
   });
   await i.reply({ content: `Ride booked by <@${i.user.id}>.`, allowedMentions: { parse: [] } });
   await i.channel.send({ content: `<@${c.t.userId}>`, allowedMentions: { users: [c.t.userId] }, ...completionMessage() });
+  try {
+    const proof = await getGmChannel(client, i.guild, 'proof');
+    const q = c.t.quote;
+    if (proof?.isTextBased() && q?.ok && [q.amount, q.total, q.discountPercent].every(Number.isFinite)) {
+      const embed = new EmbedBuilder().setColor('#FF00BF')
+        .setAuthor({ name: 'GleeMart · Order Confirmed' })
+        .setTitle('🚕 Lyft Ride')
+        .setDescription('**Ride booked.** Saved $' + (q.amount - q.total).toFixed(2) + ' on this ride.\nOpen a ticket to book your own ride.')
+        .addFields(
+          { name: 'Ride Total', value: '$' + q.amount.toFixed(2), inline: true },
+          { name: 'Customer Price', value: '$' + q.total.toFixed(2), inline: true },
+          { name: 'Total Saved', value: '$' + (q.amount - q.total).toFixed(2), inline: true },
+          { name: 'Status', value: '✅ Booked', inline: true },
+          { name: 'Discount', value: q.discountPercent + '% OFF', inline: true },
+          { name: 'Ride Type', value: LYFT_RIDE_TYPES[c.t.rideType] || 'Lyft', inline: true },
+          { name: 'Booked', value: '<t:' + Math.floor(Date.now() / 1000) + ':R>' }
+        ).setFooter({ text: 'GleeMart · Lyft' });
+      await proof.send({ embeds: [embed], allowedMentions: { parse: [] } });
+    } else {
+      await i.followUp({ content: 'Ride booked, but proof could not be posted: missing proof channel or ride quote.', flags: E });
+    }
+  } catch (error) {
+    await i.followUp({ content: 'Ride booked, but the proof receipt could not be posted.', flags: E }).catch(() => null);
+  }
   await gmLog(client, i.guild, 'lyftLogs', { content: `Lyft ride booked in <#${i.channelId}> by <@${i.user.id}>`, allowedMentions: { parse: [] } });
 } };
 
