@@ -293,8 +293,9 @@ async function handleUberEatsCheckoutFlow(message) {
     // This is important because old tickets and renamed/moved categories can
     // have valid customer messages but incomplete ticket metadata.
     let hasUberEatsScreenshotPrompt = false;
+    let recentMessages = [];
     try {
-      const recentMessages = await message.channel.messages.fetch({ limit: 20 });
+      recentMessages = await message.channel.messages.fetch({ limit: 20 });
       hasUberEatsScreenshotPrompt = recentMessages.some((candidate) =>
         candidate.author?.bot
         && candidate.id !== message.id
