@@ -284,14 +284,15 @@ async function handleUberEatsCheckoutFlow(message) {
     if (!flow || ticketData.userId !== message.author.id) return false;
     if (flow.stage !== 'awaiting_screenshot') return false;
 
-    const imageAttachment = [...message.attachments.values()].find((attachment) =>
-      attachment.contentType?.startsWith('image/')
-    );
-    if (!imageAttachment) return false;
-
-    const processingMessage = await message.channel.send({
-      embeds: [buildUberEatsFlowEmbed(message.guild, 'Reviewing Checkout Screenshot', 'GleeMart saved your checkout screenshot. Staff will review the cart details and checkout Total, fees and taxes.')],
+    const imageAttachment = [...message.attachments.values()].find((attachment) => {
+      const contentType = String(attachment.contentType || '').toLowerCase();
+      const name = String(attachment.name || '').toLowerCase();
+      const url = String(attachment.url || '').toLowerCase();
+      return contentType.startsWith('image/') ||
+        /\.(png|jpe?g|webp|gif|heic|heif)(?:\?|$)/i.test(name) ||
+        /\.(png|jpe?g|webp|gif|heic|heif)(?:\?|$)/i.test(url);
     });
+    if (!imageAttachment) return false;
 
     let ocrText = '';
     let extracted = null;
@@ -322,8 +323,6 @@ async function handleUberEatsCheckoutFlow(message) {
         checkoutDetails,
       },
     });
-
-    await processingMessage.delete().catch(() => {});
 
     await message.channel.send({
       embeds: [buildGroupLinkReceivedEmbed(message.guild, flow.groupLink, {
