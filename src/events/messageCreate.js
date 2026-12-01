@@ -295,10 +295,25 @@ async function handleUberEatsCheckoutFlow(message) {
       || message.member?.permissions?.has(PermissionsBitField.Flags.Administrator)
     );
 
-    // Staff attachments must never advance the customer's flow.
-    if (isStaff) return false;
-
     const authorId = String(message.author.id);
+
+    // The ticket opener gets a direct member permission overwrite when the
+    // ticket is created. Use that channel-level ownership signal so an opener
+    // who also happens to be an administrator/staff member is still treated
+    // as the customer for this flow.
+    const customerOverwrite = message.channel?.permissionOverwrites?.cache?.get(authorId);
+    const isTicketOpener = Boolean(
+      customerOverwrite
+      && customerOverwrite.type === 1
+      && customerOverwrite.allow?.has(PermissionsBitField.Flags.ViewChannel)
+      && customerOverwrite.allow?.has(PermissionsBitField.Flags.SendMessages)
+      && customerOverwrite.allow?.has(PermissionsBitField.Flags.AttachFiles)
+    );
+
+    // Staff attachments must never advance the customer's flow unless the
+    // sender is the actual opener of this ticket.
+    if (isStaff && !isTicketOpener) return false;
+
     const attachment = message.attachments.first();
     if (!attachment?.url) return false;
 
