@@ -866,6 +866,25 @@ const uberEatsOrderPlacedHandler = {
   },
 };
 
+
+const uberEatsBugReportHandler = {
+  name: 'ubereats_bug_report',
+  async execute(interaction, client, args) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await assertTicketPermission(interaction, client, 'report an Uber Eats flow bug', {}, 5000);
+      const device = args?.[0] === 'mobile' ? 'Mobile' : 'PC';
+      await interaction.channel.send({
+        embeds: [buildUberEatsFlowEmbed(interaction.guild, '🐞 Uber Eats Flow Bug', `Staff flagged a **${device}** bug while reviewing this order. Please describe the issue in the ticket so it can be corrected.`)],
+      });
+      await interaction.editReply({ content: `Bug · ${device} noted in this ticket.` });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_bug_report' });
+    }
+  },
+};
+
 const uberEatsReviewHandler = {
   name: 'ubereats_review',
   async execute(interaction, client) {
@@ -983,9 +1002,10 @@ const uberEatsStaffRequestScreenshotHandler = {
 
 const uberEatsEditOrderDetailsHandler = {
   name: 'ubereats_edit_order_details',
-  async execute(interaction) {
+  async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
+      await assertTicketPermission(interaction, client, 'edit the order details', {}, 5000);
       const modal = new ModalBuilder().setCustomId('ubereats_edit_order_details_modal').setTitle('Edit Order Details');
       const details = new TextInputBuilder()
         .setCustomId('order_details')
@@ -1443,6 +1463,7 @@ export {
   uberEatsScreenshotExamplesHandler,
   uberEatsScreenshotHelpHandler,
   uberEatsReviewHelpHandler,
+  uberEatsBugReportHandler,
   uberEatsStaffVerifyHandler,
   uberEatsPaymentConfirmedHandler,
   uberEatsWaitHandler,
