@@ -111,6 +111,15 @@ export function buildUberEatsHourWaitButtons() {
   ];
 }
 
+
+export function buildUberEatsOrderPlacedStaffButton() {
+  return [
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('ubereats_order_placed').setLabel('Staff: Order Placed').setStyle(ButtonStyle.Success).setEmoji('🛒'),
+    ),
+  ];
+}
+
 export function buildUberEatsOrderPlacedButtons(trackingUrl) {
   return [
     new ActionRowBuilder().addComponents(
