@@ -6,6 +6,7 @@ import { reconcileLevelRoles } from "../services/leveling/levelRoleSyncService.j
 import { restoreServiceStatuses } from "../services/gleemart/status.js";
 import { sweepVipExpirations } from "../services/gleemart/vip.js";
 import { initRiffyAfterReady } from "../services/music/riffySetup.js";
+import { reconcileTicketStaffPermissions } from "../services/ticket.js";
 
 export default {
   name: Events.ClientReady,
@@ -20,6 +21,11 @@ export default {
       if (client.config?.features?.music) {
         initRiffyAfterReady(client);
       }
+
+      const ticketStaffPermissionSummary = await reconcileTicketStaffPermissions(client);
+      startupLog(
+        `Ticket staff permissions: scanned ${ticketStaffPermissionSummary.scanned}, updated ${ticketStaffPermissionSummary.updated}, errors ${ticketStaffPermissionSummary.errors}`
+      );
 
       const reconciliationSummary = await reconcileReactionRoleMessages(client);
       startupLog(

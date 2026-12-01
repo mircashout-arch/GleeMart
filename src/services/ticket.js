@@ -19,6 +19,7 @@ import { createError, ErrorTypes } from '../utils/errorHandler.js';
 import { ensureTypedServiceError, wrapServiceBoundary } from '../utils/serviceErrorBoundary.js';
 import { PRIORITY_MAP } from '../utils/helpers.js';
 import { recordCompletedOrder } from './gleemart/staffLeaderboard.js';
+import { resolveTicketStaffRole } from '../utils/ticket/ticketStaffRole.js';
 const TICKET_DELETE_DELAY_MS = 3000;
 const TICKET_DELETE_DELAY_SECONDS = Math.floor(TICKET_DELETE_DELAY_MS / 1000);
 const TICKET_SERVICE = 'ticketService';
@@ -227,15 +228,18 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
             PermissionFlagsBits.ReadMessageHistory,
           ],
         },
-        ...(config.ticketStaffRoleId ? [{
-          id: config.ticketStaffRoleId,
-          allow: [
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.SendMessages,
-            PermissionFlagsBits.AttachFiles,
-            PermissionFlagsBits.ReadMessageHistory,
-          ],
-        }] : []),
+        ...(() => {
+          const staffRole = resolveTicketStaffRole(guild, config);
+          return staffRole ? [{
+            id: staffRole.id,
+            allow: [
+              PermissionFlagsBits.ViewChannel,
+              PermissionFlagsBits.SendMessages,
+              PermissionFlagsBits.AttachFiles,
+              PermissionFlagsBits.ReadMessageHistory,
+            ],
+          }] : [];
+        })(),
       ],
     });
     
@@ -297,7 +301,8 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
       );
     }
     
-    const staffMention = config.ticketStaffRoleId ? ` <@&${config.ticketStaffRoleId}>` : '';
+    const staffRole = resolveTicketStaffRole(guild, config);
+    const staffMention = staffRole ? ` <@&${staffRole.id}>` : '';
     const messageContent = `${member.toString()}${staffMention}`;
     
     const ticketMessage = await channel.send({ 
@@ -339,6 +344,52 @@ export async function createTicket(guild, member, categoryId, reason = 'No reaso
   } catch (error) {
     rethrowTicketError(error, 'createTicket', 'Failed to create ticket. Please try again in a moment.', { guildId: guild?.id, userId: member?.id });
   }
+}
+
+export async function reconcileTicketStaffPermissions(client) {
+  let scanned = 0;
+  let updated = 0;
+  let errors = 0;
+
+  for (const guild of client.guilds.cache.values()) {
+    try {
+      const config = await getGuildConfig(client, guild.id);
+      const staffRole = resolveTicketStaffRole(guild, config);
+      if (!staffRole) continue;
+
+      const ticketChannels = guild.channels.cache.filter(
+        (channel) => channel.type === ChannelType.GuildText && /ticket-\\d+$/i.test(channel.name)
+      );
+
+      for (const channel of ticketChannels.values()) {
+        scanned += 1;
+        try {
+          const overwrite = channel.permissionOverwrites.cache.get(staffRole.id);
+          const current = overwrite?.allow?.has(PermissionFlagsBits.ViewChannel)
+            && overwrite?.allow?.has(PermissionFlagsBits.SendMessages)
+            && overwrite?.allow?.has(PermissionFlagsBits.ReadMessageHistory);
+
+          if (!current) {
+            await channel.permissionOverwrites.create(staffRole, {
+              ViewChannel: true,
+              SendMessages: true,
+              AttachFiles: true,
+              ReadMessageHistory: true,
+            });
+            updated += 1;
+          }
+        } catch (error) {
+          errors += 1;
+          logger.warn(`Could not repair staff access for ticket ${channel.id}: ${error.message}`);
+        }
+      }
+    } catch (error) {
+      errors += 1;
+      logger.warn(`Could not reconcile ticket staff permissions in guild ${guild.id}: ${error.message}`);
+    }
+  }
+
+  return { scanned, updated, errors };
 }
 
 export async function closeTicket(channel, closer, reason = 'No reason provided') {
