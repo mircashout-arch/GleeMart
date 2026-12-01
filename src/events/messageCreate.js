@@ -284,62 +284,49 @@ async function handleUberEatsCheckoutFlow(message) {
   try {
     if (!message.attachments?.size) return false;
 
-    // This flow is intentionally keyed to the actual ticket channel, not to
-    // attachment MIME types, filenames, OCR, message history, or a database
-    // lookup that can fail or time out.
+    // A customer photo in a ticket-* channel is the trigger. Do not make
+    // the visible customer transition depend on database state, OCR, prompt
+    // history, or attachment MIME/filename checks.
     const channelName = String(message.channel?.name || '').toLowerCase();
-    if (!channelName.startsWith('ticket-')) return false;
+    if (!/ticket-\\d+$/.test(channelName)) return false;
 
-    const authorId = String(message.author.id);
-
-    // Ticket customers are not staff. If ticket data is available, use its
-    // saved owner as the strongest check. If it is temporarily unavailable,
-    // allow the attachment from a non-moderator ticket member so the customer
-    // transition cannot be blocked by ticket persistence.
-    let ticketData = null;
-    try {
-      ticketData = await getTicketData(message.guild.id, message.channel.id);
-    } catch (error) {
-      logger.warn('Could not load ticket data during Uber Eats screenshot handling:', {
-        error: error.message,
-        guildId: message.guild.id,
-        channelId: message.channel.id,
-      });
-    }
-
-    const ticketOwnerId = ticketData?.userId ? String(ticketData.userId) : null;
     const isStaff = Boolean(
       message.member?.permissions?.has(PermissionsBitField.Flags.ManageChannels)
       || message.member?.permissions?.has(PermissionsBitField.Flags.Administrator)
     );
-    const isCustomerAttachment =
-      (ticketOwnerId && ticketOwnerId === authorId)
-      || (!ticketOwnerId && !isStaff);
 
-    if (!isCustomerAttachment) {
-      logger.debug('Ignoring ticket attachment from non-customer:', {
-        guildId: message.guild.id,
-        channelId: message.channel.id,
-        userId: authorId,
-        ticketOwnerId,
-        isStaff,
-      });
-      return false;
-    }
+    // Staff attachments must never advance the customer's flow.
+    if (isStaff) return false;
 
+    const authorId = String(message.author.id);
     const attachment = message.attachments.first();
     if (!attachment?.url) return false;
 
-    const flow = ticketData?.uberEatsFlow || {};
-
-    logger.info('Uber Eats customer attachment accepted:', {
+    // Do not await ticket/database state before sending Step 4.
+    // The customer's attachment itself is the authoritative trigger.
+    logger.info('Uber Eats customer screenshot trigger accepted:', {
       guildId: message.guild.id,
       channelId: message.channel.id,
+      channelName,
       userId: authorId,
-      ticketOwnerId,
       attachmentId: attachment.id || null,
       attachmentName: attachment.name || null,
     });
+
+    let flow = {};
+    try {
+      const ticketData = await Promise.race([
+        getTicketData(message.guild.id, message.channel.id),
+        new Promise((resolve) => setTimeout(() => resolve(null), 500)),
+      ]);
+      flow = ticketData?.uberEatsFlow || {};
+    } catch (stateError) {
+      logger.warn('Uber Eats ticket state unavailable; continuing without it:', {
+        error: stateError.message,
+        guildId: message.guild.id,
+        channelId: message.channel.id,
+      });
+    }
 
     // Match the reference flow: repost the customer's screenshot first.
     try {
@@ -367,8 +354,8 @@ async function handleUberEatsCheckoutFlow(message) {
       });
     }
 
-    // The customer-facing transition is sent immediately. Nothing involving
-    // OCR or persistence is allowed to block these buttons.
+    // Step 4 must be sent immediately after the photo. OCR and persistence
+    // happen only after this visible transition.
     let unlockStepSent = false;
     try {
       await message.channel.send({
@@ -382,7 +369,7 @@ async function handleUberEatsCheckoutFlow(message) {
       });
       unlockStepSent = true;
     } catch (nextStepError) {
-      logger.error('Uber Eats unlock step could not be sent:', {
+      logger.error('Uber Eats Step 4 could not be sent:', {
         error: nextStepError.message,
         stack: nextStepError.stack,
         guildId: message.guild.id,
@@ -394,7 +381,7 @@ async function handleUberEatsCheckoutFlow(message) {
           content: [
             '✅ **Unlock Your Group Order**',
             '',
-            '**Step 3 of 6 · Cart & Checkout Total** ▰▰▰▱▱▱',
+            '**Step 4 of 6 · Unlock Group Order**',
             '',
             '**Screenshot received. One last step:**',
             '1. Return to your Uber Eats group order and unlock it.',
@@ -406,7 +393,7 @@ async function handleUberEatsCheckoutFlow(message) {
         });
         unlockStepSent = true;
       } catch (fallbackError) {
-        logger.error('Uber Eats unlock fallback could not be sent:', {
+        logger.error('Uber Eats Step 4 fallback could not be sent:', {
           error: fallbackError.message,
           guildId: message.guild.id,
           channelId: message.channel.id,
@@ -437,7 +424,21 @@ async function handleUberEatsCheckoutFlow(message) {
     const finalTotal = extracted?.amount || null;
     const customerTotal = finalTotal == null ? null : Math.round(finalTotal * 0.5 * 100) / 100;
 
-    const flowOwnerData = ticketData || {
+    let flowOwnerData = null;
+    try {
+      flowOwnerData = await Promise.race([
+        getTicketData(message.guild.id, message.channel.id),
+        new Promise((resolve) => setTimeout(() => resolve(null), 500)),
+      ]);
+    } catch (stateError) {
+      logger.warn('Could not reload Uber Eats ticket state after Step 4:', {
+        error: stateError.message,
+        guildId: message.guild.id,
+        channelId: message.channel.id,
+      });
+    }
+
+    const finalOwnerData = flowOwnerData || {
       id: message.channel.id,
       guildId: message.guild.id,
       userId: authorId,
@@ -448,8 +449,8 @@ async function handleUberEatsCheckoutFlow(message) {
 
     try {
       await saveTicketData(message.guild.id, message.channel.id, {
-        ...flowOwnerData,
-        userId: ticketOwnerId || authorId,
+        ...finalOwnerData,
+        userId: finalOwnerData.userId || authorId,
         uberEatsFlow: {
           ...flow,
           stage: 'awaiting_unlock',
@@ -484,3 +485,4 @@ async function handleUberEatsCheckoutFlow(message) {
     return false;
   }
 }
+
