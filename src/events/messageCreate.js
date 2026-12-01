@@ -288,7 +288,7 @@ async function handleUberEatsCheckoutFlow(message) {
     // the visible customer transition depend on database state, OCR, prompt
     // history, or attachment MIME/filename checks.
     const channelName = String(message.channel?.name || '').toLowerCase();
-    if (!/ticket-\\d+$/.test(channelName)) return false;
+    if (!/ticket-\d+$/.test(channelName)) return false;
 
     const isStaff = Boolean(
       message.member?.permissions?.has(PermissionsBitField.Flags.ManageChannels)
