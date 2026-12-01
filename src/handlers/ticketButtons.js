@@ -421,49 +421,18 @@ const uberEatsDeliveryDetailButtonHandler = {
       if (!(await ensureGuildContext(interaction))) return;
 
       if (action === 'continue_group_link') {
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
-        const ticketData = await getTicketData(interaction.guildId, interaction.channelId);
-        if (!ticketData || String(ticketData.userId) !== String(interaction.user.id)) {
-          return await replyUserError(interaction, {
-            type: ErrorTypes.PERMISSION,
-            message: 'Only the customer who opened this ticket can continue.',
-          });
-        }
-
-        const flow = ticketData.uberEatsFlow || {};
-        const restaurantName = String(flow.restaurantName || '').trim();
-        const deliveryAddress = String(flow.deliveryAddress || '').trim();
-
-        if (!restaurantName || !deliveryAddress) {
-          return await replyUserError(interaction, {
-            type: ErrorTypes.VALIDATION,
-            message: 'Your delivery details are incomplete. Please press Edit Details and enter the restaurant and delivery address.',
-          });
-        }
-
-        const updatedFlow = { ...flow, stage: 'awaiting_group_link' };
-
-        await saveTicketData(interaction.guildId, interaction.channelId, {
-          ...ticketData,
-          uberEatsFlow: updatedFlow,
-        });
-
-        const embed = buildUberEatsFlowEmbed(interaction.guild, '🔗 Add Your Uber Eats Group Link', [
+        // Acknowledge the component immediately. Discord only gives the bot a few
+        // seconds to acknowledge a button interaction; database work must happen after.
+        const nextEmbed = buildUberEatsFlowEmbed(interaction.guild, '🔗 Add Your Uber Eats Group Link', [
           '**Step 3 of 6 · Group Order** ▰▰▱▱▱▱',
           '',
           'Build your Uber Eats group cart using the restaurant and delivery address above.',
           'Keep the group order **unlocked** while building it.',
           'When your cart is ready, press **Send Uber Eats Group Link** and paste the invite link.',
-          '',
-          '🍽️ **Restaurant**',
-          restaurantName,
-          '📍 **Delivery Address**',
-          deliveryAddress,
         ].join('\n'));
 
-        await interaction.channel.send({
-          embeds: [embed],
+        await interaction.update({
+          embeds: [nextEmbed],
           components: [new ActionRowBuilder().addComponents(
             new ButtonBuilder()
               .setCustomId('ubereats_group_link')
@@ -473,9 +442,64 @@ const uberEatsDeliveryDetailButtonHandler = {
           )],
         });
 
-        return await interaction.editReply({
-          content: 'Step 3 group-order instructions are now posted in the ticket.',
+        // The interaction is already acknowledged, so these database operations
+        // cannot cause a Discord timeout or "UNKNOWN_ERROR" response.
+        try {
+          const ticketData = await getTicketData(interaction.guildId, interaction.channelId);
+          if (!ticketData || String(ticketData.userId) !== String(interaction.user.id)) {
+            throw new Error('Only the customer who opened this ticket can continue.');
+          }
+
+          const flow = ticketData.uberEatsFlow || {};
+          const restaurantName = String(flow.restaurantName || '').trim();
+          const deliveryAddress = String(flow.deliveryAddress || '').trim();
+
+          if (!restaurantName || !deliveryAddress) {
+            throw new Error('Your delivery details are incomplete. Please press Edit Details and enter the restaurant and delivery address.');
+          }
+
+          await saveTicketData(interaction.guildId, interaction.channelId, {
+            ...ticketData,
+            uberEatsFlow: { ...flow, stage: 'awaiting_group_link' },
+          });
+
+          await interaction.message.edit({
+            embeds: [buildUberEatsFlowEmbed(interaction.guild, '🔗 Add Your Uber Eats Group Link', [
+              '**Step 3 of 6 · Group Order** ▰▰▱▱▱▱',
+              '',
+              'Build your Uber Eats group cart using the restaurant and delivery address above.',
+              'Keep the group order **unlocked** while building it.',
+              'When your cart is ready, press **Send Uber Eats Group Link** and paste the invite link.',
+              '',
+              '🍽️ **Restaurant**',
+              restaurantName,
+              '📍 **Delivery Address**',
+              deliveryAddress,
+            ].join('\n'))],
+          });
+        } catch (error) {
+          logger.error('Uber Eats Continue — Add Group Link persistence failed:', {
+            error: error.message,
+            guildId: interaction.guildId,
+            channelId: interaction.channelId,
+            userId: interaction.user.id,
+          });
+        }
+        return;
+      }
+
+      if (action === 'help') {
+        await interaction.reply({
+          embeds: [buildUberEatsFlowEmbed(interaction.guild, 'Help With This Step', [
+            '**Step 2 of 6 · Your Details**',
+            '',
+            'Make sure the restaurant name and your delivery address are filled in.',
+            'You can use **Edit Details** to correct anything before continuing.',
+            'When everything is correct, press **Continue — Add Group Link**.',
+          ].join('\n'))],
+          flags: MessageFlags.Ephemeral,
         });
+        return;
       }
 
       const context = await assertUberEatsCustomer(interaction, client, 'update your delivery details');
