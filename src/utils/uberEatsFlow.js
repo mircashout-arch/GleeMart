@@ -77,7 +77,7 @@ export function buildUberEatsDeliveryDetailsButtons() {
       new ButtonBuilder().setCustomId('ubereats_delivery_detail_button:continue_group_link').setLabel('Continue — Add Group Link').setStyle(ButtonStyle.Success).setEmoji('🛵'),
     ),
     new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('ubereats_review_help').setLabel('Help With This Step').setStyle(ButtonStyle.Secondary).setEmoji('🧑‍🤝‍🧑'),
+      new ButtonBuilder().setCustomId('ubereats_delivery_detail_button:help').setLabel('Help With This Step').setStyle(ButtonStyle.Secondary).setEmoji('🧑‍🤝‍🧑'),
     ),
   ];
 }
