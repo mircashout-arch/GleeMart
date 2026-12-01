@@ -290,29 +290,26 @@ async function handleUberEatsCheckoutFlow(message) {
     const channelName = String(message.channel?.name || '').toLowerCase();
     if (!channelName.startsWith('ticket-')) return false;
 
-    const isStaff = Boolean(
-      message.member?.permissions?.has(PermissionsBitField.Flags.ManageChannels)
-      || message.member?.permissions?.has(PermissionsBitField.Flags.Administrator)
-    );
-
     const authorId = String(message.author.id);
 
-    // The ticket opener gets a direct member permission overwrite when the
-    // ticket is created. Use that channel-level ownership signal so an opener
-    // who also happens to be an administrator/staff member is still treated
-    // as the customer for this flow.
-    const customerOverwrite = message.channel?.permissionOverwrites?.cache?.get(authorId);
-    const isTicketOpener = Boolean(
-      customerOverwrite
-      && customerOverwrite.type === 1
-      && customerOverwrite.allow?.has(PermissionsBitField.Flags.ViewChannel)
-      && customerOverwrite.allow?.has(PermissionsBitField.Flags.SendMessages)
-      && customerOverwrite.allow?.has(PermissionsBitField.Flags.AttachFiles)
+    // Only members with the configured customer/verification role can
+    // advance the Uber Eats screenshot step. This is the exact role supplied
+    // by the server owner; do not infer customer identity from admin perms,
+    // ticket DB state, prompt history, or permission overwrites.
+    const UBER_EATS_CUSTOMER_ROLE_ID = '1576393151680225290';
+    const hasCustomerRole = Boolean(
+      message.member?.roles?.cache?.has(UBER_EATS_CUSTOMER_ROLE_ID)
     );
 
-    // Staff attachments must never advance the customer's flow unless the
-    // sender is the actual opener of this ticket.
-    if (isStaff && !isTicketOpener) return false;
+    if (!hasCustomerRole) {
+      logger.info('Uber Eats attachment ignored: sender lacks customer role:', {
+        guildId: message.guild.id,
+        channelId: message.channel.id,
+        userId: authorId,
+        requiredRoleId: UBER_EATS_CUSTOMER_ROLE_ID,
+      });
+      return false;
+    }
 
     const attachment = message.attachments.first();
     if (!attachment?.url) return false;
