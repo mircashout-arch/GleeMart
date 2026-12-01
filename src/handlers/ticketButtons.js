@@ -292,20 +292,9 @@ const uberEatsFulfillmentHandler = {
   async execute(interaction, client, fulfillmentType) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
-      const context = await assertUberEatsCustomer(interaction, client, 'choose pickup or delivery');
       if (!['pickup', 'delivery'].includes(fulfillmentType)) {
         return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please choose Pickup or Delivery.' });
       }
-
-      await saveTicketData(interaction.guildId, interaction.channelId, {
-        ...context.ticketData,
-        uberEatsFlow: {
-          ...(context.ticketData.uberEatsFlow || {}),
-          stage: 'awaiting_details',
-          fulfillmentType,
-          fulfillmentChosenAt: new Date().toISOString(),
-        },
-      });
 
       const modal = new ModalBuilder()
         .setCustomId(`ubereats_delivery_details_modal:${fulfillmentType}`)
