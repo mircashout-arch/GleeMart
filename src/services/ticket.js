@@ -36,32 +36,66 @@ function buildUberEatsDeliveryGuideMessage(guild) {
 
   const embed = new EmbedBuilder()
     .setAuthor({
-      name: 'GleeMart — Uber Eats Order Setup',
+      name: 'GleeMart — Uber Eats Guide',
       iconURL: guild.client.user?.displayAvatarURL({ extension: 'png', size: 128 }),
     })
-    .setTitle('Step 1 — Send your Uber Eats group link')
+    .setTitle('🛵 Pickup & Delivery — Order Terms')
+    .setThumbnail(guild.client.user?.displayAvatarURL({ extension: 'png', size: 256 }))
     .setDescription(
       [
-        `${uberEatsLogo} **50% OFF Uber Eats — Delivery Only**`,
-        '**Minimum order: $30**',
-        'Send the group-order link that contains the cart you want to check out.',
-      ].join('\n')
+        `${uberEatsLogo} **50% off before rounding.**`,
+        '',
+        '🏃 **Choose pickup or delivery** → add your items → pay your confirmed price.',
+        '',
+        '🏃 **Keep the cart unlocked** and Discord notifications on. **Yes, I Agree** starts your order; **No, Close Ticket** deletes this ticket.',
+        '',
+        '💰 **Accepted Payments**',
+        '🟩 Chime • 💜 Zelle • 🪙 Crypto',
+        '💳 Card & more',
+        '',
+        '🧑‍🤝‍🧑 **Your Team**',
+        'GleeMart staff will guide you through the order and confirm your price before payment.',
+      ].join('\\n')
     )
     .setColor('#00D084')
-    .setFooter({ text: 'GleeMart • Uber Eats Delivery' });
+    .setFooter({ text: 'GleeMart • Uber Eats • Review • Progress saved automatically' });
 
   const actionRows = [
     new ActionRowBuilder().addComponents(
       new ButtonBuilder()
-        .setCustomId('ubereats_group_link')
-        .setLabel('Send Uber Eats Group Link')
-        .setStyle(ButtonStyle.Primary)
-        .setEmoji('🔗'),
+        .setCustomId('ubereats_agree')
+        .setLabel('Yes, I Agree')
+        .setStyle(ButtonStyle.Success)
+        .setEmoji('✅'),
       new ButtonBuilder()
         .setCustomId('ubereats_close')
         .setLabel('No, Close Ticket')
         .setStyle(ButtonStyle.Danger)
         .setEmoji('❌'),
+    ),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId('ubereats_question')
+        .setLabel('I Have a Question')
+        .setStyle(ButtonStyle.Secondary)
+        .setEmoji('❓'),
+      new ButtonBuilder()
+        .setCustomId('ubereats_big_chain')
+        .setLabel('What is a Big Chain?')
+        .setStyle(ButtonStyle.Secondary)
+        .setEmoji('🍔'),
+      new ButtonBuilder()
+        .setCustomId('ubereats_eligible_chains')
+        .setLabel('Eligible Chains')
+        .setStyle(ButtonStyle.Secondary)
+        .setEmoji('📋'),
+    ),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId('ubereats_anonymous_toggle')
+        .setLabel('Anonymous Checkout: ON')
+        .setStyle(ButtonStyle.Success)
+        .setEmoji('🛡️'),
     ),
   ];
 

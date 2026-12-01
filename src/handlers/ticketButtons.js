@@ -14,6 +14,10 @@ import { getTicketPermissionContext } from '../utils/ticket/ticketPermissions.js
 import {
   buildGroupLinkReceivedEmbed,
   buildUnlockButtons,
+  buildUberEatsFulfillmentChoiceEmbed,
+  buildUberEatsFulfillmentButtons,
+  buildUberEatsDeliveryDetailsEmbed,
+  buildUberEatsDeliveryDetailsButtons,
   buildUnlockHelpEmbed,
   buildScreenshotPromptEmbed,
   buildScreenshotButtons,
@@ -282,6 +286,229 @@ const closeTicketHandler = {
   }
 };
 
+
+const uberEatsFulfillmentHandler = {
+  name: 'ubereats_fulfillment_choice',
+  async execute(interaction, client, args) {
+    const fulfillmentType = args?.[0];
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      if (!['pickup', 'delivery'].includes(fulfillmentType)) {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please choose Pickup or Delivery.' });
+      }
+
+      const modal = new ModalBuilder()
+        .setCustomId(`ubereats_delivery_details_modal:${fulfillmentType}`)
+        .setTitle('Delivery Order Details');
+
+      const restaurant = new TextInputBuilder()
+        .setCustomId('restaurant_name')
+        .setLabel('Restaurant Name (full name please)')
+        .setStyle(TextInputStyle.Short)
+        .setPlaceholder('Wendy’s')
+        .setRequired(true)
+        .setMaxLength(100);
+
+      const address = new TextInputBuilder()
+        .setCustomId('delivery_address')
+        .setLabel('Your Delivery Address (NOT restaurant)')
+        .setStyle(TextInputStyle.Short)
+        .setPlaceholder('2440 Reid Oaks Dr, Charlotte, NC')
+        .setRequired(true)
+        .setMaxLength(200);
+
+      const orderName = new TextInputBuilder()
+        .setCustomId('order_name')
+        .setLabel('Name on the Order (optional)')
+        .setStyle(TextInputStyle.Short)
+        .setPlaceholder('Your name')
+        .setRequired(false)
+        .setMaxLength(100);
+
+      const phone = new TextInputBuilder()
+        .setCustomId('phone')
+        .setLabel('Your Phone Number (optional)')
+        .setStyle(TextInputStyle.Short)
+        .setPlaceholder('(555) 555-5555')
+        .setRequired(false)
+        .setMaxLength(30);
+
+      const instructions = new TextInputBuilder()
+        .setCustomId('delivery_instructions')
+        .setLabel('Delivery Instructions (optional)')
+        .setStyle(TextInputStyle.Paragraph)
+        .setPlaceholder('Gate code, apartment/unit, handoff notes...')
+        .setRequired(false)
+        .setMaxLength(500);
+
+      modal.addComponents(
+        new ActionRowBuilder().addComponents(restaurant),
+        new ActionRowBuilder().addComponents(address),
+        new ActionRowBuilder().addComponents(orderName),
+        new ActionRowBuilder().addComponents(phone),
+        new ActionRowBuilder().addComponents(instructions),
+      );
+
+      await interaction.showModal(modal);
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: `ubereats_${fulfillmentType}`, handler: 'ubereats_fulfillment_choice' });
+    }
+  },
+};
+
+const uberEatsDeliveryDetailsModalHandler = {
+  name: 'ubereats_delivery_details_modal',
+  async execute(interaction, client, args) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const context = await assertUberEatsCustomer(interaction, client, 'submit your order details');
+      const fulfillmentType = args?.[0] || context.ticketData.uberEatsFlow?.fulfillmentType || 'delivery';
+
+      const details = {
+        restaurantName: interaction.fields.getTextInputValue('restaurant_name').trim(),
+        deliveryAddress: interaction.fields.getTextInputValue('delivery_address').trim(),
+        orderName: interaction.fields.getTextInputValue('order_name').trim() || 'Not provided',
+        phone: interaction.fields.getTextInputValue('phone').trim() || 'Not provided',
+        deliveryInstructions: interaction.fields.getTextInputValue('delivery_instructions').trim() || 'Not provided',
+      };
+
+      const flow = context.ticketData.uberEatsFlow || {};
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        uberEatsFlow: {
+          ...flow,
+          stage: 'details_review',
+          fulfillmentType,
+          ...details,
+          detailsSubmittedAt: new Date().toISOString(),
+        },
+      });
+
+      await interaction.channel.send({
+        embeds: [buildUberEatsDeliveryDetailsEmbed(interaction.guild, details)],
+        components: buildUberEatsDeliveryDetailsButtons(),
+      });
+      await interaction.editReply({ content: 'Your details were saved. Review them below before continuing.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'modal', customId: interaction.customId, handler: 'ubereats_delivery_details' });
+    }
+  },
+};
+
+const uberEatsFulfillmentHelpHandler = {
+  name: 'ubereats_fulfillment_help',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await assertUberEatsCustomer(interaction, client, 'view help for this step');
+      await interaction.channel.send({
+        embeds: [buildUberEatsFlowEmbed(interaction.guild, 'Help With This Step', 'Choose **Pickup** or **Delivery**. For delivery, enter the restaurant and your own delivery address. Staff will review your details before you continue to the Uber Eats group link.')],
+      });
+      await interaction.editReply({ content: 'Help posted in this ticket.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_fulfillment_help' });
+    }
+  },
+};
+
+const uberEatsDeliveryDetailButtonHandler = {
+  name: 'ubereats_delivery_detail_button',
+  async execute(interaction, client, args) {
+    const action = args?.[0];
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      const context = await assertUberEatsCustomer(interaction, client, 'update your delivery details');
+      const flow = context.ticketData.uberEatsFlow || {};
+      if (flow.stage !== 'details_review') {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Your delivery details are not currently ready for this action.' });
+      }
+
+      if (action === 'start_over') {
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+        await saveTicketData(interaction.guildId, interaction.channelId, {
+          ...context.ticketData,
+          uberEatsFlow: { ...flow, stage: 'awaiting_fulfillment', groupLink: null, screenshotUrl: null, finalTotal: null, customerTotal: null },
+        });
+        await interaction.channel.send({
+          embeds: [buildUberEatsFulfillmentChoiceEmbed(interaction.guild, `<@${interaction.user.id}>`)],
+          components: buildUberEatsFulfillmentButtons(),
+        });
+        return await interaction.editReply({ content: 'Started over. Choose Pickup or Delivery below.' });
+      }
+
+      if (action === 'edit_details') {
+        const modal = new ModalBuilder()
+          .setCustomId(`ubereats_delivery_details_modal:${flow.fulfillmentType || 'delivery'}`)
+          .setTitle('Delivery Order Details');
+
+        const makeInput = (id, label, value, style = TextInputStyle.Short, required = false, maxLength = 500) =>
+          new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setValue(String(value || '').slice(0, maxLength)).setRequired(required).setMaxLength(maxLength);
+
+        modal.addComponents(
+          new ActionRowBuilder().addComponents(makeInput('restaurant_name', 'Restaurant Name (full name please)', flow.restaurantName, TextInputStyle.Short, true, 100)),
+          new ActionRowBuilder().addComponents(makeInput('delivery_address', 'Your Delivery Address (NOT restaurant)', flow.deliveryAddress, TextInputStyle.Short, true, 200)),
+          new ActionRowBuilder().addComponents(makeInput('order_name', 'Name on the Order (optional)', flow.orderName)),
+          new ActionRowBuilder().addComponents(makeInput('phone', 'Your Phone Number (optional)', flow.phone)),
+          new ActionRowBuilder().addComponents(makeInput('delivery_instructions', 'Delivery Instructions (optional)', flow.deliveryInstructions, TextInputStyle.Paragraph)),
+        );
+        return await interaction.showModal(modal);
+      }
+
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const updates = {};
+      if (action === 'leave_at_door' || action === 'meet_at_door') {
+        updates.deliveryHandoff = action === 'leave_at_door' ? 'Leave at Door' : 'Meet at Door';
+      } else if (action === 'standard_delivery') {
+        updates.deliveryType = 'Standard Delivery';
+      } else if (action === 'remember_info') {
+        updates.rememberedInfoAt = new Date().toISOString();
+      } else if (action === 'continue_group_link') {
+        updates.stage = 'awaiting_group_link';
+      } else {
+        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Unknown delivery detail action.' });
+      }
+
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        uberEatsFlow: { ...flow, ...updates },
+      });
+
+      if (action === 'continue_group_link') {
+        const refreshed = { ...flow, ...updates };
+        const embed = buildUberEatsFlowEmbed(interaction.guild, '🔗 Add Your Uber Eats Group Link', [
+          '**Step 3 of 6 · Group Order** ▰▰▰▱▱▱',
+          '',
+          'Build your Uber Eats group cart using the restaurant and delivery address above.',
+          'Keep the group order **unlocked** while building it.',
+          'When your cart is ready, press **Send Uber Eats Group Link** and paste the invite link.',
+          '',
+          '🍽️ **Restaurant**',
+          refreshed.restaurantName || 'Not provided',
+          '📍 **Delivery Address**',
+          refreshed.deliveryAddress || 'Not provided',
+        ].join('\\n'));
+        await interaction.channel.send({
+          embeds: [embed],
+          components: [new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId('ubereats_group_link').setLabel('Send Uber Eats Group Link').setStyle(ButtonStyle.Primary).setEmoji('🔗'),
+          )],
+        });
+        return await interaction.editReply({ content: 'Step 3 group-order instructions are now posted in the ticket.' });
+      }
+
+      await interaction.channel.send({
+        embeds: [buildUberEatsDeliveryDetailsEmbed(interaction.guild, { ...flow, ...updates })],
+        components: buildUberEatsDeliveryDetailsButtons(),
+      });
+      await interaction.editReply({ content: 'Saved.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_delivery_detail_button' });
+    }
+  },
+};
+
 const uberEatsGroupLinkModalHandler = {
   name: 'ubereats_group_link_modal',
   async execute(interaction) {
@@ -367,11 +594,16 @@ const uberEatsGroupLinkModalHandler = {
         },
       });
 
+      const savedFlow = ticketData.uberEatsFlow || {};
       await interaction.channel.send({
-        embeds: [buildScreenshotPromptEmbed(interaction.guild)],
+        embeds: [buildScreenshotPromptEmbed(interaction.guild, {
+          restaurantName: savedFlow.restaurantName,
+          deliveryAddress: savedFlow.deliveryAddress,
+          customerMention: `<@${ticketData.userId}>`,
+        })],
         components: buildScreenshotButtons(),
       });
-      await interaction.editReply({ content: 'Step 1 complete. Step 2 has been posted in this ticket.' });
+      await interaction.editReply({ content: 'Order setup complete. Step 3 checkout screenshot instructions are now posted in this ticket.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_group_link' });
     }
@@ -398,8 +630,14 @@ const uberEatsGroupUnlockHandler = {
         },
       });
 
+      const updatedFlow = context.ticketData.uberEatsFlow || {};
       await interaction.channel.send({
-        embeds: [buildGroupLinkReceivedEmbed(interaction.guild, context.ticketData.uberEatsFlow?.groupLink)],
+        embeds: [buildGroupLinkReceivedEmbed(interaction.guild, updatedFlow.groupLink, {
+          restaurant: updatedFlow.restaurantName,
+          address: updatedFlow.deliveryAddress,
+          phone: updatedFlow.phone,
+          customerMention: `<@${context.ticketData.userId}>`,
+        }, updatedFlow.screenshotUrl)],
         components: buildUnlockButtons(),
       });
       await interaction.editReply({ content: 'Step 3 complete. Staff review is now available.' });
@@ -420,6 +658,30 @@ const uberEatsGroupUnlockHelpHandler = {
       await interaction.editReply({ content: 'Help posted in this ticket.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_group_unlock_help' });
+    }
+  },
+};
+
+const uberEatsScreenshotExamplesHandler = {
+  name: 'ubereats_screenshot_examples',
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await assertUberEatsCustomer(interaction, client, 'view screenshot examples');
+      await interaction.channel.send({
+        embeds: [buildUberEatsFlowEmbed(interaction.guild, '📸 Screenshot Examples', [
+          '**Your screenshot must show the Uber Eats checkout screen.**',
+          '',
+          '✅ **Good:** the final **Total**, **fees**, and **taxes** are visible together.',
+          '❌ **Not enough:** an item list, cart screen, or **Subtotal** without the final Total.',
+          '',
+          'Stop before placing or paying for the order. Upload the screenshot directly in this ticket; no text reply is needed.',
+        ].join('\\n'))],
+      });
+      await interaction.editReply({ content: 'Screenshot examples and requirements were posted in this ticket.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: 'ubereats_screenshot_examples', handler: 'ubereats_screenshot_examples' });
     }
   },
 };
@@ -610,6 +872,25 @@ const uberEatsOrderPlacedHandler = {
   },
 };
 
+
+const uberEatsBugReportHandler = {
+  name: 'ubereats_bug_report',
+  async execute(interaction, client, args) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await assertTicketPermission(interaction, client, 'report an Uber Eats flow bug', {}, 5000);
+      const device = args?.[0] === 'mobile' ? 'Mobile' : 'PC';
+      await interaction.channel.send({
+        embeds: [buildUberEatsFlowEmbed(interaction.guild, '🐞 Uber Eats Flow Bug', `Staff flagged a **${device}** bug while reviewing this order. Please describe the issue in the ticket so it can be corrected.`)],
+      });
+      await interaction.editReply({ content: `Bug · ${device} noted in this ticket.` });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_bug_report' });
+    }
+  },
+};
+
 const uberEatsReviewHandler = {
   name: 'ubereats_review',
   async execute(interaction, client) {
@@ -727,9 +1008,10 @@ const uberEatsStaffRequestScreenshotHandler = {
 
 const uberEatsEditOrderDetailsHandler = {
   name: 'ubereats_edit_order_details',
-  async execute(interaction) {
+  async execute(interaction, client) {
     try {
       if (!(await ensureGuildContext(interaction))) return;
+      await assertTicketPermission(interaction, client, 'edit the order details', {}, 5000);
       const modal = new ModalBuilder().setCustomId('ubereats_edit_order_details_modal').setTitle('Edit Order Details');
       const details = new TextInputBuilder()
         .setCustomId('order_details')
@@ -850,12 +1132,27 @@ const closeTicketModalHandler = {
 
 const uberEatsAgreeHandler = {
   name: 'ubereats_agree',
-  async execute(interaction) {
-    if (!(await ensureGuildContext(interaction))) return;
-    await interaction.reply({
-      content: '✅ **You’re all set.** Keep your cart unlocked and Discord notifications on. Follow the ordering instructions above and pay your confirmed 50% off delivery total.',
-      flags: MessageFlags.Ephemeral,
-    });
+  async execute(interaction, client) {
+    try {
+      if (!(await ensureGuildContext(interaction))) return;
+      const context = await assertUberEatsCustomer(interaction, client, 'start the Uber Eats order');
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await saveTicketData(interaction.guildId, interaction.channelId, {
+        ...context.ticketData,
+        uberEatsFlow: {
+          ...(context.ticketData.uberEatsFlow || {}),
+          stage: 'awaiting_fulfillment',
+          agreedAt: new Date().toISOString(),
+        },
+      });
+      await interaction.channel.send({
+        embeds: [buildUberEatsFulfillmentChoiceEmbed(interaction.guild, `<@${interaction.user.id}>`)],
+        components: buildUberEatsFulfillmentButtons(),
+      });
+      await interaction.editReply({ content: 'Your order guide is ready. Choose Pickup or Delivery below.' });
+    } catch (error) {
+      await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_agree' });
+    }
   },
 };
 
@@ -1155,6 +1452,10 @@ export {
   reopenTicketHandler,
   deleteTicketHandler,
   uberEatsAgreeHandler,
+  uberEatsFulfillmentHandler,
+  uberEatsDeliveryDetailsModalHandler,
+  uberEatsFulfillmentHelpHandler,
+  uberEatsDeliveryDetailButtonHandler,
   uberEatsCloseHandler,
   uberEatsQuestionHandler,
   uberEatsBigChainHandler,
@@ -1165,8 +1466,10 @@ export {
   uberEatsGroupLinkModalHandler,
   uberEatsGroupUnlockHandler,
   uberEatsGroupUnlockHelpHandler,
+  uberEatsScreenshotExamplesHandler,
   uberEatsScreenshotHelpHandler,
   uberEatsReviewHelpHandler,
+  uberEatsBugReportHandler,
   uberEatsStaffVerifyHandler,
   uberEatsPaymentConfirmedHandler,
   uberEatsWaitHandler,

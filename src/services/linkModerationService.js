@@ -1,5 +1,6 @@
 import { logEvent, EVENT_TYPES } from './loggingService.js';
 import { logger } from '../utils/logger.js';
+import { getTicketData } from '../utils/database.js';
 
 const STAFF_ROLE_NAME = /staff/i;
 const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>()]+|(?<![@\w])(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>()]*)?/gi;
@@ -53,6 +54,24 @@ function memberMayPostLinks(member, staffBoundary) {
 }
 
 export async function enforceLinkPolicy(message, client) {
+  // Uber Eats group-order links are an intentional part of the active ticket flow.
+  // Allow only the ticket owner's Uber Eats group link while the flow is waiting for it;
+  // all other non-GIF links remain subject to the normal server link policy.
+  try {
+    const ticketData = await getTicketData(message.guild.id, message.channel.id);
+    const uberEatsFlow = ticketData?.uberEatsFlow;
+    if (
+      uberEatsFlow?.stage === 'awaiting_group_link' &&
+      ticketData?.userId === message.author?.id &&
+      typeof message.content === 'string' &&
+      /(?:https?:\/\/)?(?:(?:www\.)?ubereats\.com|eats\.uber\.com)\//i.test(message.content)
+    ) {
+      return false;
+    }
+  } catch (error) {
+    logger.debug('Could not inspect Uber Eats ticket state before link moderation:', { error: error.message });
+  }
+
   if (!message?.guild || message.author?.bot) return false;
 
   const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
