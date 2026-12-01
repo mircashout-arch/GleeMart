@@ -445,14 +445,27 @@ const uberEatsStaffVerifyHandler = {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const context = await assertTicketPermission(interaction, client, 'verify cart details', {}, 5000);
       const flow = context.ticketData.uberEatsFlow || {};
+      const verifiedFlow = {
+        ...flow,
+        stage: 'verified',
+        cartVerifiedAt: new Date().toISOString(),
+        cartVerifiedBy: interaction.user.id,
+      };
+
       await saveTicketData(interaction.guildId, interaction.channelId, {
         ...context.ticketData,
-        uberEatsFlow: { ...flow, stage: 'verified', cartVerifiedAt: new Date().toISOString(), cartVerifiedBy: interaction.user.id },
+        uberEatsFlow: verifiedFlow,
       });
+
+      // This is the exact transition after Staff: Verify Cart Details:
+      // show the 50% OFF amount calculated from the customer's screenshot,
+      // then require staff to confirm payment before the order can proceed.
       await interaction.channel.send({
-        embeds: [buildUberEatsFlowEmbed(interaction.guild, 'Cart Verified', 'GleeMart staff verified the checkout details. The ticket can continue normally.')],
+        embeds: [buildPaymentResultEmbed(interaction.guild, flow.finalTotal, flow.customerTotal)],
+        components: buildUberEatsPaymentConfirmationButtons(),
       });
-      await interaction.editReply({ content: 'Cart details marked as verified.' });
+
+      await interaction.editReply({ content: 'Cart verified. The 50% OFF payment amount is now posted for the customer.' });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_staff_verify' });
     }
