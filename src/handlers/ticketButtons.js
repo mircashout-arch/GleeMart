@@ -446,6 +446,12 @@ const uberEatsStaffVerifyHandler = {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const context = await assertTicketPermission(interaction, client, 'verify cart details', {}, 5000);
       const flow = context.ticketData.uberEatsFlow || {};
+      if (!Number.isFinite(Number(flow.finalTotal)) || !Number.isFinite(Number(flow.customerTotal))) {
+        return await replyUserError(interaction, {
+          type: ErrorTypes.VALIDATION,
+          message: 'The checkout Total could not be verified from the customer screenshot yet. Use **Staff: Request New Screenshot** before pricing the order.',
+        });
+      }
       const verifiedFlow = {
         ...flow,
         stage: 'verified',
