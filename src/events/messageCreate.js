@@ -361,76 +361,29 @@ async function handleUberEatsCheckoutFlow(message) {
       });
     }
 
-    // Match the reference flow: repost the customer's screenshot first.
-    try {
-      await message.channel.send({
-        files: [{
-          attachment: attachment.url,
-          name: attachment.name || 'uber-eats-checkout.png',
-        }],
-      });
-    } catch (attachmentError) {
-      logger.warn('Could not re-upload Uber Eats checkout screenshot; using image embed fallback:', {
-        error: attachmentError.message,
-        guildId: message.guild.id,
-        channelId: message.channel.id,
-      });
-
-      await message.channel.send({
-        embeds: [{ image: { url: attachment.url } }],
-      }).catch((embedError) => {
-        logger.error('Could not post Uber Eats screenshot at all:', {
-          error: embedError.message,
-          guildId: message.guild.id,
-          channelId: message.channel.id,
-        });
-      });
-    }
-
-    // Step 4 must be sent immediately after the photo. OCR and persistence
-    // happen only after this visible transition.
+    // Keep the screenshot and unlock controls together in the Step 3 prompt.
     let unlockStepSent = false;
     try {
       await message.channel.send({
         embeds: [buildGroupLinkReceivedEmbed(message.guild, flow.groupLink, {
-          restaurant: flow.restaurantName || 'See checkout screenshot',
-          address: flow.deliveryAddress || 'See checkout screenshot',
-          phone: flow.phone && flow.phone !== 'Not provided' ? flow.phone : 'N/A',
+          restaurant: flow.restaurantName || 'See ticket details',
+          address: flow.deliveryAddress || 'See ticket details',
           customerMention: '<@' + authorId + '>',
-        })],
+        }, attachment.url)],
         components: buildUnlockButtons(),
       });
       unlockStepSent = true;
     } catch (nextStepError) {
-      logger.error('Uber Eats Step 4 could not be sent:', {
-        error: nextStepError.message,
-        stack: nextStepError.stack,
-        guildId: message.guild.id,
-        channelId: message.channel.id,
-      });
-
+      logger.error('Uber Eats Step 3 unlock prompt could not be sent:', nextStepError);
       try {
         await message.channel.send({
-          content: [
-            '✅ **Unlock Your Group Order**',
-            '',
-            '**Step 4 of 6 · Unlock Group Order**',
-            '',
-            '**Screenshot received. One last step:**',
-            '1. Return to your Uber Eats group order and unlock it.',
-            '2. Come back here and press **I Unlocked My Group Order**.',
-            '',
-            'Keep the group unlocked. Staff reviews your cart next.',
-          ].join('\\n'),
+          content: '✅ **Unlock Your Group Order**\n**Step 3 of 6 · Cart & Checkout Total**\nUnlock your group order in Uber Eats, then press the green button below.',
+          embeds: [{ image: { url: attachment.url } }],
           components: buildUnlockButtons(),
         });
         unlockStepSent = true;
       } catch (fallbackError) {
-        logger.error('Uber Eats Step 4 fallback could not be sent:', {
-          error: fallbackError.message,
-          guildId: message.guild.id,
-          channelId: message.channel.id,
-        });
+        logger.error('Uber Eats Step 3 unlock fallback could not be sent:', fallbackError);
       }
     }
 
