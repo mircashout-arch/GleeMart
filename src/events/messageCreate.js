@@ -367,7 +367,6 @@ async function handleUberEatsCheckoutFlow(message) {
       userId: authorId,
       ticketOwnerId,
       matchedPrompt: hasUberEatsScreenshotPrompt,
-      matchedCustomerOverwrite: hasCustomerTicketPermissions,
       flowStage: flow.stage || null,
       attachmentId: attachment.id || null,
       attachmentName: attachment.name || null,
