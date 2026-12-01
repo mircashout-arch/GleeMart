@@ -136,5 +136,8 @@ export async function handleProofMessage(message, client) {
     content: 'Proof submitted in <#' + message.channel.id + '> by <@' + message.author.id + '>',
     allowedMentions: { parse: [] },
   });
+  if (ticket.bookedBy) {
+    await recordCompletedOrder(client, { guildId: message.guild.id, ticketId: message.channel.id, staffId: ticket.bookedBy, service: 'lyft' });
+  }
   return true;
 }
