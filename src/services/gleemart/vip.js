@@ -1,7 +1,8 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
 import { PRICING, PAYMENT_METHODS } from './config.js';
+export const VIP_ROLE_ID = '1576785008872657028';
 import { getState, updateState } from './state.js';
-import { getRole, gmLog, getGmChannel } from './common.js';
+import { gmLog, getGmChannel } from './common.js';
 import { logger } from '../../utils/logger.js';
 
 /** Exactly one calendar month later (Jan 31 -> Feb 28/29). */
@@ -28,7 +29,7 @@ export async function createVipRequest(client, guild, userId, { requestedBy } = 
   const embed = new EmbedBuilder()
     .setTitle('VIP Payment Request')
     .setColor('#F1C40F')
-    .setDescription(`<@${userId}> requested **VIP** — $${PRICING.vipPriceUsd}/month, ${PRICING.vipDiscountPercent}% OFF Uber Eats and Lyft.\n\n**Payment:** ${PAYMENT_METHODS.join(' • ')}\nStaff: verify the payment manually, then press **Confirm Payment**.`)
+    .setDescription(`<@${userId}> requested **VIP** — $${PRICING.vipPriceUsd}/month, ${PRICING.vipDiscountPercent}% OFF Uber Eats and Lyft.\n\n**Separate reward:** Up to ${PRICING.vipRewardMaxUsd} after each eligible completed paid transaction, subject to merchant-funded authorization.\n\n**Payment:** ${PAYMENT_METHODS.join(' • ')}\nStaff: verify the payment manually, then press **Confirm Payment**.`)
     .setFooter({ text: requestedBy ? `Requested by staff ${requestedBy}` : 'Requested by customer' });
   const msg = await ch.send({ embeds: [embed], components: [requestButtons(id)] });
   await updateState(client, guild.id, (s) => {
@@ -54,7 +55,8 @@ export async function confirmVipPayment(client, guild, requestId, staffMember) {
   });
   if (outcome.kind !== 'confirmed') return outcome;
 
-  const role = await getRole(guild, 'VIP', { create: true });
+  const role = await guild.roles.fetch(VIP_ROLE_ID).catch(() => null);
+  if (!role) throw new Error('Configured VIP role 1576785008872657028 was not found.');
   const member = await guild.members.fetch(outcome.req.userId).catch(() => null);
   if (member && !member.roles.cache.has(role.id)) await member.roles.add(role, `VIP payment confirmed by ${staffMember.user.tag}`);
   return { ...outcome, memberFound: Boolean(member) };
@@ -86,7 +88,7 @@ export async function sweepVipExpirations(client) {
       const state = await getState(client, guild.id);
       const due = Object.entries(state.vip).filter(([, r]) => new Date(r.expiresAt) <= new Date());
       if (!due.length) continue;
-      const role = await getRole(guild, 'VIP');
+      const role = await guild.roles.fetch(VIP_ROLE_ID).catch(() => null);
       for (const [userId] of due) {
         const member = await guild.members.fetch(userId).catch(() => null);
         if (member && role && member.roles.cache.has(role.id)) {
