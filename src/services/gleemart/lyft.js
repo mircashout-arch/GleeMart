@@ -83,6 +83,7 @@ export const confirmEmbed = (t) => new EmbedBuilder().setColor(COLOR).setTitle('
 
 export const staffButtons = () => row(
   btn('lyft_total', 'Provide Total (staff)', ButtonStyle.Success),
+  btn('lyft_paid', 'Payment Confirmed (staff)', ButtonStyle.Success),
   btn('lyft_booked', 'Mark Booked (staff)'),
   btn('lyft_close', 'Close', ButtonStyle.Danger),
 );
