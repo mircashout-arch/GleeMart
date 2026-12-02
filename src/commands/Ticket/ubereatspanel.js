@@ -108,10 +108,20 @@ export default {
                 .setEmoji('📩'),
         );
 
-        const sentPanel = await panelChannel.send({
-            embeds: [embed],
-            components: [buttonRow],
-        });
+        // Refresh the already configured panel; never add duplicates just to update pricing.
+        let existingPanel = guildConfig.ticketPanelMessageId
+            ? await panelChannel.messages.fetch(guildConfig.ticketPanelMessageId).catch(() => null)
+            : null;
+        if (!existingPanel) {
+            const recentPanels = await panelChannel.messages.fetch({ limit: 50 });
+            existingPanel = recentPanels.find((message) =>
+                message.author?.id === client.user.id
+                && message.embeds?.[0]?.author?.name === 'GleeMart — Powered by Uber Eats'
+            );
+        }
+        const sentPanel = existingPanel
+            ? await existingPanel.edit({ embeds: [embed], components: [buttonRow] })
+            : await panelChannel.send({ embeds: [embed], components: [buttonRow] });
 
         guildConfig.ticketPanelMessageId = sentPanel.id;
         guildConfig.ticketPanelMessage = panelMessage;
@@ -123,7 +133,7 @@ export default {
         }
 
         return InteractionHelper.safeEditReply(interaction, {
-            content: `✅ Uber Eats panel posted in ${panelChannel}.`,
+            content: `✅ Uber Eats panel refreshed in ${panelChannel} without duplicating existing tickets.`,
         });
     },
 };
