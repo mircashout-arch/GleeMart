@@ -470,6 +470,17 @@ async function handleUberEatsCheckoutFlow(message) {
       });
     }
 
+    // Inform the customer immediately; staff must still verify the OCR result.
+    if (finalTotal != null && customerTotal != null && Number.isFinite(customerTotal)) {
+      try {
+        await message.channel.send({
+          content: `📸 **Screenshot received** · ${discountPercent}% OFF ${boosterDiscount ? '(Booster)' : '(Regular/VIP)'}\n**Checkout total:** ${finalTotal.toFixed(2)}\n**Estimated GleeMart price:** ${customerTotal.toFixed(2)}\nStaff must verify this total before payment. **Do not pay yet.**`,
+          allowedMentions: { parse: [] },
+        });
+      } catch (previewError) {
+        logger.warn('Uber Eats pricing preview failed:', { error: previewError.message });
+      }
+    }
     return unlockStepSent;
   } catch (error) {
     logger.error('Error handling Uber Eats checkout flow:', {
