@@ -5,6 +5,7 @@ import { LYFT_RIDE_TYPES } from '../../../services/gleemart/config.js';
 import * as lyft from '../../../services/gleemart/lyft.js';
 import { completionMessage, vouchModal, skipProof } from '../../../services/gleemart/vouches.js';
 import { createVipRequest, confirmVipPayment, declineVipRequest, requestButtons, isActiveVip } from '../../../services/gleemart/vip.js';
+import { queueVipReward } from '../../../services/gleemart/rewards.js';
 
 const E = MessageFlags.Ephemeral;
 const deny = (i, content) => i.reply({ content, flags: E });
@@ -55,6 +56,17 @@ const lyftTotal = { name: 'lyft_total', async execute(i, client) {
   await i.showModal(lyft.totalModal());
 } };
 
+const lyftPaid = { name: 'lyft_paid', async execute(i, client) {
+  const c = await ticketCtx(i, client, { staff: true }); if (!c) return;
+  if (!c.t.quote?.ok || c.t.status !== 'awaiting_payment') return deny(i, 'Set the ride price first, or payment has already been confirmed.');
+  await updateState(client, i.guildId, (s) => {
+    s.lyftTickets[i.channelId].paymentConfirmedAt = new Date().toISOString();
+    s.lyftTickets[i.channelId].paymentConfirmedBy = i.user.id;
+    s.lyftTickets[i.channelId].status = 'payment_confirmed';
+  });
+  await i.reply({ content: 'Staff payment confirmation recorded. You can mark the ride booked when completed.', flags: E });
+} };
+
 const lyftBooked = { name: 'lyft_booked', async execute(i, client) {
   const c = await ticketCtx(i, client, { staff: true }); if (!c) return;
   if (['awaiting_vouch', 'awaiting_proof', 'completed'].includes(c.t.status)) return deny(i, 'This Lyft order has already been marked booked.');
@@ -88,6 +100,22 @@ const lyftBooked = { name: 'lyft_booked', async execute(i, client) {
     }
   } catch (error) {
     await i.followUp({ content: 'Ride booked, but the proof receipt could not be posted.', flags: E }).catch(() => null);
+  }
+  // Only paid, completed VIP rides qualify. A booked ride without staff payment
+  // confirmation keeps its normal flow but cannot generate a reward.
+  if (c.t.paymentConfirmedAt) {
+    try {
+      const reward = await queueVipReward(client, i.guildId, {
+        service: 'lyft', ticketId: i.channelId, userId: c.t.userId,
+        paymentConfirmedAt: c.t.paymentConfirmedAt, completedAt: new Date().toISOString(),
+      });
+      if (reward.kind === 'created') await i.channel.send({
+        content: `💎 <@${c.t.userId}> This completed paid VIP ride qualifies for a **separate merchant-funded reward worth up to $40**, subject to merchant authorization. This is not a checkout discount or automatic cash payout.`,
+        allowedMentions: { parse: [] },
+      });
+    } catch (rewardError) {
+      await i.followUp({ content: 'Ride booked, but the VIP reward record could not be created. Staff should check the logs.', flags: E }).catch(() => null);
+    }
   }
   await gmLog(client, i.guild, 'lyftLogs', { content: `Lyft ride booked in <#${i.channelId}> by <@${i.user.id}>`, allowedMentions: { parse: [] } });
 } };
@@ -147,4 +175,4 @@ const vipDecline = { name: 'vip_decline', async execute(i, client, [id]) {
   await i.update({ components: [requestButtons(id, true)] });
 } };
 
-export default [lyftOpen, lyftAgree, lyftType, lyftConfirm, lyftTotal, lyftBooked, lyftClose, vouchRequest, vouchSkipProof, vipRequest, vipConfirm, vipDecline];
+export default [lyftOpen, lyftAgree, lyftType, lyftConfirm, lyftTotal, lyftPaid, lyftBooked, lyftClose, vouchRequest, vouchSkipProof, vipRequest, vipConfirm, vipDecline];
