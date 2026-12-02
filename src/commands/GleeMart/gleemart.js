@@ -1,6 +1,6 @@
 import { EmbedBuilder, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
-import { setupLayout } from '../../services/gleemart/setup.js';
+import { setupLayout, refreshUberEatsInfo } from '../../services/gleemart/setup.js';
 import { setServiceStatus } from '../../services/gleemart/status.js';
 import { postGleeMartAnnouncement } from '../../services/gleemart/announcement.js';
 import { syncAllBoosters } from '../../services/gleemart/boosters.js';
@@ -57,7 +57,8 @@ export default {
     .setDMPermission(false)
     .addSubcommand((s) => s.setName('setup').setDescription('Create the GleeMart channels/roles (never touches Uber Eats).')
       .addRoleOption((o) => o.setName('staff_role').setDescription('Role that can see staff channels and Lyft tickets')))
-    .addSubcommand((s) => s.setName('panels').setDescription('Post the Lyft, pricing, VIP and Boosters panels.'))
+    .addSubcommand((s) => s.setName('panels').setDescription('Refresh Lyft, pricing, VIP and Booster panels without duplication.'))
+    .addSubcommand((s) => s.setName('refresh-info').setDescription('Refresh the existing Uber Eats info text without resetting channels or tickets.'))
     .addSubcommand((s) => s.setName('announcement').setDescription('Post the full GleeMart introduction in announcements (one time).'))
     .addSubcommand((s) => s.setName('status').setDescription('Set the service status voice channel.')
       .addStringOption((o) => o.setName('state').setDescription('Status').setRequired(true)
@@ -87,7 +88,11 @@ export default {
         syncAllBoosters(client, interaction.guild).catch(() => null);
         return reply(`Created: ${r.created.join(', ') || 'nothing'}\nReused: ${r.reused.length}\nSkipped: ${r.skipped.join('; ') || 'none'}\nUber Eats channels were not touched.`);
       }
-      if (sub === 'panels') return reply(`Posted: ${(await postPanels(client, interaction.guild)).join(', ') || 'nothing (run /gleemart setup first)'}`);
+      if (sub === 'panels') return reply(`Refreshed: ${(await postPanels(client, interaction.guild)).join(', ') || 'nothing (run /gleemart setup first)'}`);
+      if (sub === 'refresh-info') {
+        const r = await refreshUberEatsInfo(client, interaction.guild);
+        return reply(r.status === 'missing' ? 'The existing Uber Eats info channel was not found; no channels or permissions were changed.' : `Uber Eats info ${r.status} in <#${r.channelId}> without changing permissions or tickets.`);
+      }
       if (sub === 'announcement') {
         const result = await postGleeMartAnnouncement(client, interaction.guild);
         return reply(result.alreadyPosted
