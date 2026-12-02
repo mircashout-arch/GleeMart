@@ -6,7 +6,7 @@ import { formatWelcomeMessage } from '../utils/welcome.js';
 import { getGleeMartVerificationGate } from '../services/gleemart/verificationGate.js';
 import { logEvent, EVENT_TYPES } from '../services/loggingService.js';
 import { logger } from '../utils/logger.js';
-import { syncBoosterRole } from '../services/gleemart/boosters.js';
+import { syncBoosterRole, BOOSTER_ROLE_ID } from '../services/gleemart/boosters.js';
 import { gmLog } from '../services/gleemart/common.js';
 
 export default {
@@ -26,7 +26,7 @@ export default {
       if (wasBoosting !== isBoosting) {
         await syncBoosterRole(newMember).catch((e) => logger.warn(`Booster role sync failed: ${e.message}`));
 
-        const boosterRole = newMember.guild.roles.cache.find((role) => role.name === 'Boosters');
+        const boosterRole = newMember.guild.roles.cache.get(BOOSTER_ROLE_ID);
         const embed = new EmbedBuilder()
           .setColor(isBoosting ? 0xF47FFF : 0x747F8D)
           .setTitle(isBoosting ? '🚀 New Server Boost!' : '💨 Server Boost Ended')
