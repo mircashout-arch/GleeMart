@@ -3,6 +3,7 @@ import { createEmbed, successEmbed } from '../utils/embeds.js';
 import { createTicket, closeTicket, claimTicket, updateTicketPriority } from '../services/ticket.js';
 import { getTicketData, saveTicketData } from '../utils/database.js';
 import { getState, updateState } from '../services/gleemart/state.js';
+import { queueVipReward } from '../services/gleemart/rewards.js';
 import { getGmChannel } from '../services/gleemart/common.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
 import { logTicketEvent, logUberEatsGroupLink } from '../utils/ticket/ticketLogging.js';
@@ -833,14 +834,14 @@ const uberEatsStaffVerifyHandler = {
       });
 
       // This is the exact transition after Staff: Verify Cart Details:
-      // show the 50% OFF amount calculated from the customer's screenshot,
+      // show the tier-specific 50%/60% amount calculated from the customer's screenshot,
       // then require staff to confirm payment before the order can proceed.
       await interaction.channel.send({
-        embeds: [buildPaymentResultEmbed(interaction.guild, flow.finalTotal, flow.customerTotal)],
+        embeds: [buildPaymentResultEmbed(interaction.guild, flow.finalTotal, flow.customerTotal, flow.discountPercent || 50)],
         components: buildUberEatsPaymentConfirmationButtons(),
       });
 
-      await interaction.editReply({ content: 'Cart verified. The 50% OFF payment amount is now posted for the customer.' });
+      await interaction.editReply({ content: `Cart verified. The ${flow.discountPercent || 50}% OFF payment amount is now posted for the customer.` });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_staff_verify' });
     }
@@ -1025,6 +1026,23 @@ const uberEatsOrderPlacedModalHandler = {
       }
       updatedFlow.trackingMessageId = posted.id;
       await saveTicketData(interaction.guildId, interaction.channelId, { ...context.ticketData, uberEatsFlow: updatedFlow });
+      // Queue the separate VIP benefit only on a completed, staff-confirmed paid order.
+      // A merchant must authorize funding before staff can redeem it.
+      if (flow.paymentConfirmedAt) {
+        try {
+          const reward = await queueVipReward(client, interaction.guildId, {
+            service: 'ubereats', ticketId: interaction.channelId,
+            userId: context.ticketData.userId, paymentConfirmedAt: flow.paymentConfirmedAt,
+            completedAt: updatedFlow.orderPlacedAt,
+          });
+          if (reward.kind === 'created') await interaction.channel.send({
+            content: `💎 <@${context.ticketData.userId}> This completed paid VIP transaction qualifies for a **separate merchant-funded reward worth up to $40**, pending merchant authorization. It is not a checkout credit or automatic cash payout.`,
+            allowedMentions: { parse: [] },
+          });
+        } catch (rewardError) {
+          logger.warn('VIP Uber Eats reward queue failed:', { error: rewardError.message });
+        }
+      }
       if (flow.placingMessageId) {
         const placingMessage = await interaction.channel.messages.fetch(flow.placingMessageId).catch(() => null);
         await placingMessage?.edit({ components: [] }).catch(() => null);

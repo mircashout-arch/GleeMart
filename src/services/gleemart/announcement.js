@@ -41,9 +41,10 @@ Want additional savings?
 GleeMart offers a VIP membership for **$20 per month**.
 
 VIP members receive:
-- **60% OFF Uber Eats.**
-- **60% OFF Lyft.**
-- Access to VIP discounts for the duration of their active membership.
+- **50% OFF Uber Eats.**
+- **50% OFF Lyft.**
+- Access to VIP pricing for the duration of an active membership.
+- A **separate merchant-funded reward worth up to $40** after each eligible completed paid transaction, subject to merchant authorization. Redemption is limited to once per qualifying transaction. This is not an automatic $40 cash payout or part of the original transaction.
 
 VIP membership is valid for one month after payment is confirmed. Once the membership expires, the VIP role is removed. To renew, open a ticket and follow the renewal instructions provided by staff.
 
@@ -53,9 +54,7 @@ VIP membership is valid for one month after payment is confirmed. Once the membe
 
 We appreciate everyone who supports GleeMart by boosting the server.
 
-Members with the **Boosters** role receive an additional **$40 maximum order allowance** on either service.
-
-This benefit increases the applicable order allowance; it does not replace the minimum order requirements or other service policies.
+Members with the **Boosters** role receive **60% OFF Uber Eats and Lyft** instead of the regular 50%. Discounts do not stack, and the minimum order requirements remain in effect.
 
 ---
 

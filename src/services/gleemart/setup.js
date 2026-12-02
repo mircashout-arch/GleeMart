@@ -1,6 +1,8 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { LAYOUT, STATUS } from './config.js';
 import { getRole, protectedIds } from './common.js';
+import { VIP_ROLE_ID } from './vip.js';
+import { BOOSTER_ROLE_ID } from './boosters.js';
 import { getState, updateState } from './state.js';
 import { infoEmbed, panel } from './lyft.js';
 import { joinStatusVoiceChannel } from './status.js';
@@ -354,7 +356,8 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
             '💰 **Minimum Order:** $30',
             '🚚 **Delivery Only**',
             '♾️ **Maximum:** No maximum',
-            '💎 **VIP:** 60% OFF',
+            '💎 **VIP:** 50% OFF + separate merchant-funded reward up to $40 per eligible completed paid transaction',
+            '🚀 **Boosters:** 60% OFF',
             '',
             '**Accepted Payments**',
             'Chime • Zelle • Crypto',
@@ -386,7 +389,8 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
             '💰 **Minimum Order:** $30',
             '🚚 **Delivery Only**',
             '♾️ **Maximum:** No maximum',
-            '💎 **VIP:** 60% OFF',
+            '💎 **VIP:** 50% OFF + separate merchant-funded reward up to $40 per eligible completed paid transaction',
+            '🚀 **Boosters:** 60% OFF',
             '',
             '**Accepted Payments**',
             'Chime • Zelle • Crypto',
@@ -500,8 +504,9 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
     report.skipped.push('Uber Eats group-links permissions (existing group-links channel was not found)');
   }
 
-  const vip = await getRole(guild, 'VIP', { create: true });
-  const boosters = await getRole(guild, 'Boosters', { create: true });
+  const vip = await guild.roles.fetch(VIP_ROLE_ID).catch(() => null);
+  const boosters = await guild.roles.fetch(BOOSTER_ROLE_ID).catch(() => null);
+  if (!vip || !boosters) throw new Error('Configured VIP or Booster role is missing. Check role IDs before setup.');
 
   await updateState(client, guild.id, (s) => {
     Object.assign(s.channels, found);
@@ -515,4 +520,44 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
   });
 
   return report;
+}
+
+
+/**
+ * Refresh only the existing Uber Eats informational embed.
+ * Unlike setupLayout, this never changes channel permissions, parents or tickets.
+ */
+export async function refreshUberEatsInfo(client, guild) {
+  await guild.channels.fetch();
+  const channel = guild.channels.cache.find((ch) =>
+    ch.type === ChannelType.GuildText && compact(ch.name) === compact('uber eats info')
+  );
+  if (!channel?.isTextBased()) return { status: 'missing' };
+  const payload = {
+    embeds: [{
+      color: 0x00D084,
+      title: '🍔 Uber Eats',
+      description: [
+        '**50% OFF Uber Eats — Delivery Only**',
+        '',
+        '💰 **Minimum Order:** $30',
+        '🚚 **Delivery Only**',
+        '♾️ **Maximum:** No maximum',
+        '💎 **VIP:** 50% OFF + separate authorized merchant-funded reward up to $40 per eligible completed paid transaction',
+        '🚀 **Boosters:** 60% OFF',
+        '',
+        '**Accepted Payments**',
+        'Chime • Zelle • Crypto',
+        '',
+        'Open the Uber Eats ticket to place your order.',
+      ].join('\n'),
+    }],
+  };
+  const recent = await channel.messages.fetch({ limit: 50 });
+  const existing = recent.find((message) =>
+    message.author?.id === client.user.id && message.embeds?.[0]?.title === '🍔 Uber Eats'
+  );
+  if (existing) await existing.edit(payload);
+  else await channel.send(payload);
+  return { status: existing ? 'updated' : 'posted', channelId: channel.id };
 }

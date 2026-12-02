@@ -7,11 +7,12 @@ export function buildUberEatsFulfillmentChoiceEmbed(guild, customerMention) {
     '**Step 1 of 6 · Order Setup** ▱▱▱▱▱▱',
     '',
     '**Choose how you want your food.**',
+    'Regular/VIP: **50% off** · Boosters: **60% off**',
     '',
-    '**Pickup · 50% off**',
+    '**Pickup · 50% off (Boosters 60%)**',
     '$15–$30 subtotal',
     '',
-    '**Delivery · 50% off**',
+    '**Delivery · 50% off (Boosters 60%)**',
     'Any restaurant · $15–$30 subtotal',
     '',
     '👤 **Customer**',
@@ -22,8 +23,8 @@ export function buildUberEatsFulfillmentChoiceEmbed(guild, customerMention) {
 export function buildUberEatsFulfillmentButtons() {
   return [
     new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('ubereats_fulfillment_choice:pickup').setLabel('Pickup · Save 50%').setStyle(ButtonStyle.Success).setEmoji('🏃'),
-      new ButtonBuilder().setCustomId('ubereats_fulfillment_choice:delivery').setLabel('Delivery — 50% OFF').setStyle(ButtonStyle.Primary).setEmoji('🛵'),
+      new ButtonBuilder().setCustomId('ubereats_fulfillment_choice:pickup').setLabel('Pickup · 50% / Boosters 60%').setStyle(ButtonStyle.Success).setEmoji('🏃'),
+      new ButtonBuilder().setCustomId('ubereats_fulfillment_choice:delivery').setLabel('Delivery · 50% / Boosters 60%').setStyle(ButtonStyle.Primary).setEmoji('🛵'),
     ),
     new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId('ubereats_fulfillment_help').setLabel('Help With This Step').setStyle(ButtonStyle.Secondary).setEmoji('🧑‍🤝‍🧑'),
@@ -231,14 +232,14 @@ export function buildStaffCheckoutReviewEmbed(guild, screenshotUrl = null) {
   return embed;
 }
 
-export function buildPaymentResultEmbed(guild, finalTotal, customerTotal) {
+export function buildPaymentResultEmbed(guild, finalTotal, customerTotal, discountPercent = 50) {
   return buildUberEatsFlowEmbed(guild, 'Step 4 — Payment', [
     '**Uber Eats Final Total:** $' + finalTotal.toFixed(2),
-    '**50% OFF:** $' + (finalTotal * 0.5).toFixed(2),
+    '**' + discountPercent + '% OFF savings:** -$' + (finalTotal - customerTotal).toFixed(2),
     '**GleeMart Price / Amount You Pay:** $' + customerTotal.toFixed(2),
     '**Accepted Payment Methods:** ' + UBER_EATS_PAYMENT_METHODS,
     'Staff will ask how you would like to pay. Pay using the method staff provides, then wait for staff to confirm that your payment was received.',
-    '**50% OFF before rounding** • **Delivery only** • **Minimum $30**',
+    '**' + discountPercent + '% OFF** • **Delivery only** • **Minimum $30**',
   ].join('\n'));
 }
 
