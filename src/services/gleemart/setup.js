@@ -1,6 +1,8 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { LAYOUT, STATUS } from './config.js';
 import { getRole, protectedIds } from './common.js';
+import { VIP_ROLE_ID } from './vip.js';
+import { BOOSTER_ROLE_ID } from './boosters.js';
 import { getState, updateState } from './state.js';
 import { infoEmbed, panel } from './lyft.js';
 import { joinStatusVoiceChannel } from './status.js';
@@ -354,7 +356,8 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
             '💰 **Minimum Order:** $30',
             '🚚 **Delivery Only**',
             '♾️ **Maximum:** No maximum',
-            '💎 **VIP:** 60% OFF',
+            '💎 **VIP:** 50% OFF + separate merchant-funded reward up to $40 per eligible completed paid transaction',
+            '🚀 **Boosters:** 60% OFF',
             '',
             '**Accepted Payments**',
             'Chime • Zelle • Crypto',
@@ -386,7 +389,8 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
             '💰 **Minimum Order:** $30',
             '🚚 **Delivery Only**',
             '♾️ **Maximum:** No maximum',
-            '💎 **VIP:** 60% OFF',
+            '💎 **VIP:** 50% OFF + separate merchant-funded reward up to $40 per eligible completed paid transaction',
+            '🚀 **Boosters:** 60% OFF',
             '',
             '**Accepted Payments**',
             'Chime • Zelle • Crypto',
@@ -500,8 +504,9 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
     report.skipped.push('Uber Eats group-links permissions (existing group-links channel was not found)');
   }
 
-  const vip = await getRole(guild, 'VIP', { create: true });
-  const boosters = await getRole(guild, 'Boosters', { create: true });
+  const vip = await guild.roles.fetch(VIP_ROLE_ID).catch(() => null);
+  const boosters = await guild.roles.fetch(BOOSTER_ROLE_ID).catch(() => null);
+  if (!vip || !boosters) throw new Error('Configured VIP or Booster role is missing. Check role IDs before setup.');
 
   await updateState(client, guild.id, (s) => {
     Object.assign(s.channels, found);
