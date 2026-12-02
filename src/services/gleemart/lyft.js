@@ -13,7 +13,7 @@ const btn = (id, label, style = ButtonStyle.Primary) => new ButtonBuilder().setC
 const row = (...b) => new ActionRowBuilder().addComponents(...b);
 
 export const terms = () => [
-  `• Lyft is **${L.discountPercent}% OFF** (VIP: **${PRICING.vipDiscountPercent}% OFF**).`,
+  `• Lyft: **${L.discountPercent}% OFF** regular/VIP, **${PRICING.boosterDiscountPercent}% OFF** Boosters. Staff confirms the final price.`,
   `• Minimum ride: **$${L.minimum}**. There is no maximum.`,
   `• Payment: **${PAYMENT_METHODS.join(' • ')}**. Staff will send your total and book the ride.`,
   '• Provide accurate pickup and drop-off addresses.',
@@ -26,7 +26,8 @@ export function infoEmbed() {
       '',
       `🚕 **Minimum $${L.minimum}** — no maximum`,
       `🚘 **Regular • XL • Black Truck (Luxury)**`,
-      `💎 **VIP: ${PRICING.vipDiscountPercent}% OFF**`,
+      `💎 **VIP: ${PRICING.vipDiscountPercent}% OFF** + eligible separate merchant-funded reward up to ${PRICING.vipRewardMaxUsd}`,
+      `🚀 **Boosters: ${PRICING.boosterDiscountPercent}% OFF**`,
       '',
       `**Accepted Payments:** ${PAYMENT_METHODS.join(' • ')}`,
     ].join('\n'));
