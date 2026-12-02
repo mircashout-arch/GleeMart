@@ -13,6 +13,8 @@ import { getCommandPrefix, getBotMessage, isBotOwner, isCommandCategoryEnabled, 
 import { enforceAbuseProtection, formatCooldownDuration } from '../utils/abuseProtection.js';
 import { createEmbed } from '../utils/embeds.js';
 import { getTicketData, saveTicketData } from '../utils/database.js';
+import { quote } from '../services/gleemart/pricing.js';
+import { BOOSTER_ROLE_ID } from '../services/gleemart/boosters.js';
 import { handleProofMessage } from '../services/gleemart/vouches.js';
 import { isCommandEnabled } from '../services/commandAccessService.js';
 import { enforceLinkPolicy } from '../services/linkModerationService.js';
@@ -408,7 +410,15 @@ async function handleUberEatsCheckoutFlow(message) {
       phone: flow.phone && flow.phone !== 'Not provided' ? flow.phone : ocrCheckoutDetails.phone,
     };
     const finalTotal = extracted?.amount || null;
-    const customerTotal = finalTotal == null ? null : Math.round(finalTotal * 0.5 * 100) / 100;
+    // Preserve screenshot/unlock steps; price for the ticket owner using their Booster role.
+    const ticketOwnerId = String(flow.userId || authorId);
+    const ticketOwner = ticketOwnerId === authorId
+      ? (message.member || await message.guild.members.fetch(ticketOwnerId).catch(() => null))
+      : await message.guild.members.fetch(ticketOwnerId).catch(() => null);
+    const boosterDiscount = Boolean(ticketOwner?.roles?.cache?.has(BOOSTER_ROLE_ID));
+    const priced = finalTotal == null ? null : quote({ service: 'ubereats', amount: finalTotal, isBooster: boosterDiscount });
+    const customerTotal = priced?.total ?? null;
+    const discountPercent = priced?.discountPercent ?? (boosterDiscount ? 60 : 50);
 
     let flowOwnerData = null;
     try {
@@ -445,6 +455,8 @@ async function handleUberEatsCheckoutFlow(message) {
           ...(finalTotal == null ? {} : {
             finalTotal,
             customerTotal,
+            discountPercent,
+            pricingTier: boosterDiscount ? 'Booster' : 'Regular/VIP',
             calculatedAt: new Date().toISOString(),
           }),
           checkoutDetails: finalCheckoutDetails,
