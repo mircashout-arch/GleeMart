@@ -2,8 +2,9 @@
 export const PRICING = Object.freeze({
   ubereats: Object.freeze({ label: 'Uber Eats', minimum: 30, maximum: null, discountPercent: 50 }),
   lyft: Object.freeze({ label: 'Lyft', minimum: 15, maximum: null, discountPercent: 50 }),
-  vipDiscountPercent: 60,
-  boosterAllowance: 40,
+  vipDiscountPercent: 50,
+  boosterDiscountPercent: 60,
+  vipRewardMaxUsd: 40,
   vipPriceUsd: 20,
 });
 
