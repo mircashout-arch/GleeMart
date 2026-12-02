@@ -521,3 +521,43 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
 
   return report;
 }
+
+
+/**
+ * Refresh only the existing Uber Eats informational embed.
+ * Unlike setupLayout, this never changes channel permissions, parents or tickets.
+ */
+export async function refreshUberEatsInfo(client, guild) {
+  await guild.channels.fetch();
+  const channel = guild.channels.cache.find((ch) =>
+    ch.type === ChannelType.GuildText && compact(ch.name) === compact('uber eats info')
+  );
+  if (!channel?.isTextBased()) return { status: 'missing' };
+  const payload = {
+    embeds: [{
+      color: 0x00D084,
+      title: '🍔 Uber Eats',
+      description: [
+        '**50% OFF Uber Eats — Delivery Only**',
+        '',
+        '💰 **Minimum Order:** $30',
+        '🚚 **Delivery Only**',
+        '♾️ **Maximum:** No maximum',
+        '💎 **VIP:** 50% OFF + separate authorized merchant-funded reward up to $40 per eligible completed paid transaction',
+        '🚀 **Boosters:** 60% OFF',
+        '',
+        '**Accepted Payments**',
+        'Chime • Zelle • Crypto',
+        '',
+        'Open the Uber Eats ticket to place your order.',
+      ].join('\n'),
+    }],
+  };
+  const recent = await channel.messages.fetch({ limit: 50 });
+  const existing = recent.find((message) =>
+    message.author?.id === client.user.id && message.embeds?.[0]?.title === '🍔 Uber Eats'
+  );
+  if (existing) await existing.edit(payload);
+  else await channel.send(payload);
+  return { status: existing ? 'updated' : 'posted', channelId: channel.id };
+}
