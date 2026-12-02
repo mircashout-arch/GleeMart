@@ -25,7 +25,7 @@ Your favorites, for less. Open a ticket and we’ll guide you through your order
 1. Open a ticket and send your Uber Eats group link.
 2. Place your order through the group link.
 3. Send a screenshot of your final Uber Eats total at checkout.
-4. GleeMart will calculate your price with **50% OFF**.
+4. GleeMart will calculate your price with **50% OFF** (or **60% OFF** for Boosters).
 
 :cur_money_bag: **Accepted Payments**
 **Chime** • **Zelle** • **Crypto**
