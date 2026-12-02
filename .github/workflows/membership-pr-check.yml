@@ -21,7 +21,8 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
+      # Existing package-lock is behind package.json (@discordjs/voice). Do not mutate it in this PR.
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
       - name: Check changed JavaScript syntax
         run: |
           node --check src/services/gleemart/config.js
