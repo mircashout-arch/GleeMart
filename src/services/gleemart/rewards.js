@@ -42,7 +42,7 @@ export async function redeemVipReward(client, guildId, { service, ticketId, amou
   const issuer = String(merchant || '').trim();
   const reference = String(authorization || '').trim();
   if (!eligibleServices.has(service) || !/^\d+$/.test(String(ticketId)) ||
-      !Number.isFinite(value) || value <= 0 || Math.round(value * 100) !== value * 100 ||
+      !Number.isFinite(value) || value <= 0 || Math.abs(value * 100 - Math.round(value * 100)) > 1e-6 ||
       value > PRICING.vipRewardMaxUsd || issuer.length < 2 || reference.length < 5 ||
       !/^\d+$/.test(String(staffId))) {
     return { kind: 'invalid', message: 'Provide a valid ticket, authorized merchant, unique reference (5+ characters), and reward amount from $0.01 to $40.' };
