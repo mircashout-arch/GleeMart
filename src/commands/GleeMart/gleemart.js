@@ -6,6 +6,7 @@ import { postGleeMartAnnouncement } from '../../services/gleemart/announcement.j
 import { syncAllBoosters } from '../../services/gleemart/boosters.js';
 import { createVipRequest } from '../../services/gleemart/vip.js';
 import { quote } from '../../services/gleemart/pricing.js';
+import { redeemVipReward } from '../../services/gleemart/rewards.js';
 import { getGmChannel } from '../../services/gleemart/common.js';
 import { PRICING, PAYMENT_METHODS, STATUS } from '../../services/gleemart/config.js';
 import * as lyft from '../../services/gleemart/lyft.js';
@@ -16,18 +17,23 @@ async function postPanels(client, guild) {
   const posts = [];
   const send = async (key, payload) => {
     const ch = await getGmChannel(client, guild, key);
-    if (ch?.isTextBased()) { await ch.send(payload); posts.push(key); }
+    if (!ch?.isTextBased()) return;
+    const title = payload.embeds?.[0]?.data?.title || payload.embeds?.[0]?.title;
+    const recent = await ch.messages.fetch({ limit: 50 });
+    const existing = title && recent.find((m) => m.author?.id === client.user.id && m.embeds?.[0]?.title === title);
+    if (existing) { await existing.edit(payload); posts.push(key + ' (updated)'); }
+    else { await ch.send(payload); posts.push(key + ' (posted)'); }
   };
   await send('lyftInfo', { embeds: [lyft.infoEmbed()] });
   await send('lyftTickets', lyft.panel());
   await send('pricing', { embeds: [new EmbedBuilder().setColor('#00D084').setTitle('💰 Pricing').setDescription([
     `🍔 **Uber Eats** — ${PRICING.ubereats.discountPercent}% OFF • minimum $${PRICING.ubereats.minimum} • no maximum`,
     `🚕 **Lyft** — ${PRICING.lyft.discountPercent}% OFF • minimum $${PRICING.lyft.minimum} • no maximum`,
-    `💎 **VIP** — ${PRICING.vipDiscountPercent}% OFF both • $${PRICING.vipPriceUsd}/month`,
-    `🚀 **Boosters** — +$${PRICING.boosterAllowance} allowance`,
+    `💎 **VIP** — ${PRICING.vipDiscountPercent}% OFF both • ${PRICING.vipPriceUsd}/month • separate merchant-funded reward up to ${PRICING.vipRewardMaxUsd} after eligible completed paid transactions`,
+    `🚀 **Boosters** — ${PRICING.boosterDiscountPercent}% OFF both (does not stack)`,
     '', `**Payments:** ${pay}`].join('\n'))] });
   const vipPayload = { embeds: [new EmbedBuilder().setColor('#F1C40F').setTitle('💎 VIP').setDescription([
-    `$${PRICING.vipPriceUsd}/month for **${PRICING.vipDiscountPercent}% OFF** Uber Eats and Lyft.`,
+    `${PRICING.vipPriceUsd}/month for **${PRICING.vipDiscountPercent}% OFF** Uber Eats and Lyft. Plus a **separate merchant-funded reward worth up to ${PRICING.vipRewardMaxUsd}** per eligible completed paid transaction, subject to merchant authorization.`,
     'Payment is verified manually by staff; VIP lasts one month from confirmation.',
     'To renew after it expires, open a ticket.', '', `**Payments:** ${pay}`].join('\n'))],
     components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('vip_request').setLabel('Request VIP').setStyle(ButtonStyle.Success))] };
@@ -39,7 +45,7 @@ async function postPanels(client, guild) {
     else { await vipChannel.send(vipPayload); posts.push('vip'); }
   }
   await send('boosters', { embeds: [new EmbedBuilder().setColor('#F47FFF').setTitle('🚀 Boosters').setDescription(
-    `Boost the server to get the **Boosters** role and a **+$${PRICING.boosterAllowance} allowance** on top of the normal service eligibility. It is not a discount and there is no order maximum.`)] });
+    `Boost the server to get the **Boosters** role and **${PRICING.boosterDiscountPercent}% OFF** eligible Uber Eats and Lyft transactions instead of 50%. Discounts do not stack, and minimums still apply.`)] });
   return posts;
 }
 
@@ -58,6 +64,12 @@ export default {
         .addChoices(...Object.values(STATUS).map((v) => ({ name: v.name, value: v.key })))))
     .addSubcommand((s) => s.setName('vip-request').setDescription('Post a VIP payment request for a customer (renewals).')
       .addUserOption((o) => o.setName('user').setDescription('Customer').setRequired(true)))
+    .addSubcommand((s) => s.setName('reward-redeem').setDescription('Record a merchant-authorized VIP reward redemption for a completed paid ticket.')
+      .addStringOption((o) => o.setName('service').setDescription('Original service').setRequired(true).addChoices({ name: 'Uber Eats', value: 'ubereats' }, { name: 'Lyft', value: 'lyft' }))
+      .addStringOption((o) => o.setName('ticket_id').setDescription('Original ticket channel ID').setRequired(true))
+      .addNumberOption((o) => o.setName('amount').setDescription('Merchant-funded reward value, up to $40').setRequired(true))
+      .addStringOption((o) => o.setName('merchant').setDescription('Merchant funding the reward').setRequired(true))
+      .addStringOption((o) => o.setName('authorization').setDescription('Unique merchant-issued authorization reference').setRequired(true)))
     .addSubcommand((s) => s.setName('quote').setDescription('Preview pricing for an amount.')
       .addStringOption((o) => o.setName('service').setDescription('Service').setRequired(true).addChoices({ name: 'Uber Eats', value: 'ubereats' }, { name: 'Lyft', value: 'lyft' }))
       .addNumberOption((o) => o.setName('amount').setDescription('Pre-discount amount').setRequired(true))
@@ -84,9 +96,22 @@ export default {
       }
       if (sub === 'status') return reply(`Status set to ${(await setServiceStatus(client, interaction.guild, interaction.options.getString('state'))).name}`);
       if (sub === 'vip-request') { await createVipRequest(client, interaction.guild, interaction.options.getUser('user').id, { requestedBy: interaction.user.tag }); return reply('Request posted in vip-payments.'); }
+      if (sub === 'reward-redeem') {
+        const r = await redeemVipReward(client, interaction.guildId, {
+          service: interaction.options.getString('service'),
+          ticketId: interaction.options.getString('ticket_id'),
+          amount: interaction.options.getNumber('amount'),
+          merchant: interaction.options.getString('merchant'),
+          authorization: interaction.options.getString('authorization'),
+          staffId: interaction.user.id,
+        });
+        return reply(r.kind === 'redeemed'
+          ? `Recorded merchant-funded reward ${r.record.amount.toFixed(2)} for <@${r.record.userId}> (ticket ${r.record.ticketId}).`
+          : r.message);
+      }
       if (sub === 'quote') {
         const q = quote({ service: interaction.options.getString('service'), amount: interaction.options.getNumber('amount'), isVip: interaction.options.getBoolean('vip') || false, isBooster: interaction.options.getBoolean('booster') || false });
-        return reply(q.ok ? `${q.label}: $${q.amount} → ${q.discountPercent}% OFF (${q.tier}) = **$${q.total}**${q.allowance ? ` (+$${q.allowance} booster allowance)` : ''}` : q.message);
+        return reply(q.ok ? `${q.label}: $${q.amount} → ${q.discountPercent}% OFF (${q.tier}) = **$${q.total}**` : q.message);
       }
     } catch (e) {
       return reply(`Failed: ${e.message}`);
