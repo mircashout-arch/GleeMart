@@ -54,6 +54,18 @@ export function buildUberEatsPlacingOrderEmbed(guild, customerTotal) {
   ].join('\n'));
 }
 
+const restaurantDomains = [
+  [/mcdonald/, 'mcdonalds.com'], [/burger king/, 'bk.com'], [/wendy/, 'wendys.com'],
+  [/taco bell/, 'tacobell.com'], [/chick fil a/, 'chick-fil-a.com'], [/chipotle/, 'chipotle.com'],
+  [/popeyes/, 'popeyes.com'], [/wingstop/, 'wingstop.com'], [/kfc/, 'kfc.com'],
+  [/subway/, 'subway.com'], [/starbucks/, 'starbucks.com'], [/dunkin/, 'dunkindonuts.com'],
+  [/domino/, 'dominos.com'], [/pizza hut/, 'pizzahut.com'], [/panda express/, 'pandaexpress.com'],
+];
+function restaurantThumbnail(name) {
+  const normalized = name.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ');
+  const domain = restaurantDomains.find(([pattern]) => pattern.test(normalized))?.[1];
+  return domain ? 'https://www.google.com/s2/favicons?sz=128&domain=' + domain : null;
+}
 export function buildUberEatsProofEmbed(guild, flow, trackingUrl) {
   const total = Number(flow.finalTotal || 0);
   const paid = Number(flow.customerTotal || 0);
@@ -76,6 +88,10 @@ export function buildUberEatsProofEmbed(guild, flow, trackingUrl) {
       { name: '🕒 Placed', value: '<t:' + placed + ':R>' },
       { name: '🍴 Items Ordered', value: items || 'Item details not available' },
     );
+  const thumbnail = restaurantThumbnail(restaurant);
+  if (thumbnail) embed.setThumbnail(thumbnail);
+  const check = guild?.emojis?.cache?.find(e => e.animated && e.available !== false && /^(green_?check|check_?green|animated_?check|checkmark|check|verified)$/i.test(e.name));
+  if (check) embed.setDescription(embed.data.description.replace('🛒 **Order placed.**', '<a:' + check.name + ':' + check.id + '> **Order placed.**'));
   return embed;
 }
 

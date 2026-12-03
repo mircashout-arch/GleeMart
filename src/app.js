@@ -1,4 +1,5 @@
-﻿import { sweepVipExpirations } from './services/gleemart/vip.js';
+﻿import { announceService } from './services/gleemart/serviceAnnouncements.js';
+import { sweepVipExpirations } from './services/gleemart/vip.js';
 import 'dotenv/config';
 import { Client, Collection, GatewayIntentBits } from 'discord.js';
 import { REST } from '@discordjs/rest';
@@ -268,6 +269,7 @@ class TitanBot extends Client {
   setupCronJobs() {
     cron.schedule('0 6 * * *', runSafeTask('birthday_check', () => checkBirthdays(this)));
     cron.schedule('* * * * *', runSafeTask('giveaway_check', () => checkGiveaways(this)));
+    cron.schedule('* * * * *', runSafeTask('gleemart_service_announcements', () => announceService(this)));
     cron.schedule('* * * * *', runSafeTask('gleemart_vip_expiry', () => sweepVipExpirations(this)));
     cron.schedule('*/15 * * * *', runSafeTask('counter_update', () => this.updateAllCounters()));
     cron.schedule('0 0 * * 0', runSafeTask('staff_leaderboard_weekly_reset', () => resetWeeklyLeaderboards(this)), { timezone: 'America/New_York' });
