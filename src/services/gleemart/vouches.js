@@ -118,8 +118,17 @@ export async function handleProofMessage(message, client) {
   const proofChannel = await getGmChannel(client, message.guild, 'proof');
   if (!proofChannel?.isTextBased()) return false;
 
+  const check = message.guild.emojis.cache.find(e => e.animated && e.available !== false && /^(green_?check|check_?green|animated_?check|checkmark|check|verified)$/i.test(e.name));
+  const mark = check ? '<a:' + check.name + ':' + check.id + '>' : '✅';
+  const embed = new EmbedBuilder()
+    .setColor('#FF00BF')
+    .setAuthor({ name: 'GleeMart · Ride Confirmed' })
+    .setTitle('Lyft Proof')
+    .setThumbnail('https://www.google.com/s2/favicons?sz=256&domain=lyft.com')
+    .setDescription(mark + ' **Ride booked.**\nOpen a ticket to book your own ride.')
+    .addFields({ name: 'Customer', value: '<@' + message.author.id + '>' }, { name: 'Vouch', value: '<#' + message.channel.id + '>' });
   await proofChannel.send({
-    content: '📸 **Lyft Proof** — <@' + message.author.id + '>\nVouch: <#' + message.channel.id + '>',
+    embeds: [embed],
     files: attachments.map((a) => a.url),
     allowedMentions: { parse: [] },
   });
