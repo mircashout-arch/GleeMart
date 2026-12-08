@@ -22,7 +22,7 @@ export async function announceService(client, now = new Date()) {
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' }).formatToParts(now).map(p => [p.type,p.value]));
     const slot = [parts.year,parts.month,parts.day,parts.hour].join('-');
     const previous = state.serviceAnnouncement || {};
-    const due = Number(parts.hour) % 2 === 0 && parts.minute === '00' && previous.slot !== slot;
+    const due = Number(parts.hour) % 6 === 0 && parts.minute === '00' && previous.slot !== slot;
     const changed = previous.mode !== mode;
     if (!(changed || (mode !== 'dnd' && due))) return;
     await channel.send({ content: '<@&' + ROLE + '>\n' + messages[mode], allowedMentions: { parse: [], roles: [ROLE] } });
