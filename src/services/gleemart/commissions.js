@@ -240,3 +240,63 @@ export async function handle(i, pool, config, button) {
   }
   return reply(`${paid(saved.row)} • ${saved.row.reference} • Remaining balance ${usd(saved.total)}`);
 }
+
+// Called only after the authorized staff modal persists a paid placement.
+// Commission failures must never send a completed order back through placement.
+export async function recordPlacedUber(i, pool, flow) {
+  const ref = 'UE-' + i.channelId;
+  let saved;
+  try {
+    const { guild, user } = i;
+    requireThat(
+      flow.stage === 'order_placed' &&
+        flow.paymentConfirmedAt &&
+        flow.orderPlacedAt &&
+        flow.orderPlacedBy === user.id,
+      'No verified paid placement.',
+    );
+    saved = await locked(pool, guild.id, async (db) => {
+      const config = await settings(db, guild.id);
+      requireThat(config, 'Owner must run /commission setup.');
+      const owner = guild.ownerId === user.id;
+      const staff = hasRole(i.member, config.staff_role);
+      requireThat(owner || staff, 'Check the commission staff role.');
+      const prior = await db.query('SELECT * FROM gm_commissions WHERE guild=$1 AND reference=$2', [
+        guild.id,
+        ref,
+      ]);
+      if (prior.rows.length) {
+        const row = prior.rows[0];
+        requireThat(
+          row.service === 'uber' && row.staff === user.id,
+          'Reference already assigned. Check history.',
+        );
+        return row;
+      }
+      return mutate(db, {
+        guild: guild.id,
+        channel: config.channel,
+        actor: user.id,
+        staff: user.id,
+        owner,
+        isStaff: staff,
+        action: 'record',
+        service: 'uber',
+        reference: ref,
+        original: String(flow.finalTotal),
+        customer: String(flow.customerTotal),
+      });
+    });
+    await publish(pool, guild, saved.id);
+    return 'Commission logged • ' + ref + ' • ' + usd(saved.due);
+  } catch (err) {
+    if (saved) {
+      console.warn('Uber commission notification pending', ref, err.code || err.name);
+      return 'Commission saved. Owner can retry delivery with /commission setup.';
+    }
+    const detail =
+      err instanceof LedgerError ? err.message : 'Check /commission history before recording manually.';
+    console.warn('Uber commission needs review', ref, detail);
+    return 'Commission needs review • ' + ref + ' • ' + detail;
+  }
+}
