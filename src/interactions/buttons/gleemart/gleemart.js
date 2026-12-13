@@ -1,3 +1,5 @@
+import { pgDb } from '../../../utils/postgresDatabase.js';
+import { markBooked, recordBookedLyft } from '../../../services/gleemart/lyftCommission.js';
 import { MessageFlags, EmbedBuilder } from 'discord.js';
 import { getState, updateState } from '../../../services/gleemart/state.js';
 import { isStaff, gmLog, getGmChannel } from '../../../services/gleemart/common.js';
@@ -70,12 +72,13 @@ const lyftPaid = { name: 'lyft_paid', async execute(i, client) {
 const lyftBooked = { name: 'lyft_booked', async execute(i, client) {
   const c = await ticketCtx(i, client, { staff: true }); if (!c) return;
   if (['awaiting_vouch', 'awaiting_proof', 'completed'].includes(c.t.status)) return deny(i, 'This Lyft order has already been marked booked.');
-  await updateState(client, i.guildId, (s) => {
-    s.lyftTickets[i.channelId].status = 'awaiting_vouch';
-    s.lyftTickets[i.channelId].bookedAt = new Date().toISOString();
-    s.lyftTickets[i.channelId].bookedBy = i.user.id;
-  });
-  await i.reply({ content: `Ride booked by <@${i.user.id}>.`, allowedMentions: { parse: [] } });
+  await i.deferReply();
+  const booked = await updateState(client, i.guildId, (s) => markBooked(s.lyftTickets[i.channelId], i.user.id));
+  if (!booked) return i.editReply('Confirm payment first. Already booked rides cannot be booked again.');
+  c.t = booked;
+  const status = await recordBookedLyft(i, pgDb.pool, booked);
+  await i.editReply({ content: `Ride booked by <@${i.user.id}>.`, allowedMentions: { parse: [] } });
+  await i.followUp({ content: status, flags: E, allowedMentions: { parse: [] } }).catch(() => null);
   await i.channel.send({ content: `<@${c.t.userId}>`, allowedMentions: { users: [c.t.userId] }, ...completionMessage() });
   try {
     const proof = await getGmChannel(client, i.guild, 'proof');

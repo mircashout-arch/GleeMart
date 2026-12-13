@@ -15,3 +15,9 @@ Merge and deploy the bot with its existing persistent PostgreSQL database. The s
 Run `node --test tests/commission.test.js` for the fast checks. For the file-backed PostgreSQL test, install the optional test dependency with `npm install --no-save --package-lock=false @electric-sql/pglite@0.6.3`, then run `COMMISSION_PGLITE=1 node --test tests/commission.test.js`. The test simulates a failed Discord send and intentionally logs one error. It uses a temporary database and mocked Discord interactions.
 
 In a staging guild, verify staff visibility, both mentions, owner-only settlement, and receipt editing. Check that existing ticket commands still open and close tickets before production rollout.
+
+## Automatic Lyft fees
+
+After staff confirm payment, Ride Booked records the original ride quote and discounted customer total for the staff member who books it. Use the same staff role for commission setup. The staff member also needs existing Lyft ticket permissions. The ledger uses LYFT- followed by the ticket channel ID. Closing the channel alone creates no fee. If the private response reports a pending message, rerun setup. For a missing entry verify history first, then use the same reference for manual recovery. No backfill.
+
+Run the Lyft tests with COMMISSION_PGLITE=1 node --test tests/lyftCommission.test.js after installing the optional test dependency above.

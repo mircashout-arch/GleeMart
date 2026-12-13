@@ -84,7 +84,7 @@ export function notification(r, total, owner) {
 }
 
 // Commit accounting first. A failed Discord call leaves dirty=true for setup to retry.
-async function publish(pool, guild, id) {
+export async function publish(pool, guild, id) {
   return locked(pool, guild.id, async (db) => {
     const r = (await db.query('SELECT * FROM gm_commissions WHERE guild=$1 AND id=$2', [guild.id, id]))
       .rows[0];
