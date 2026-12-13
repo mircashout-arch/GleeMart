@@ -1,3 +1,5 @@
+import { pgDb } from '../utils/postgresDatabase.js';
+import { recordPlacedUber } from '../services/gleemart/commissions.js';
 import { ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
 import { createEmbed, successEmbed } from '../utils/embeds.js';
 import { createTicket, closeTicket, claimTicket, updateTicketPriority } from '../services/ticket.js';
@@ -1026,6 +1028,7 @@ const uberEatsOrderPlacedModalHandler = {
       }
       updatedFlow.trackingMessageId = posted.id;
       await saveTicketData(interaction.guildId, interaction.channelId, { ...context.ticketData, uberEatsFlow: updatedFlow });
+      const commissionStatus = await recordPlacedUber(interaction, pgDb.pool, updatedFlow);
       // Queue the separate VIP benefit only on a completed, staff-confirmed paid order.
       // A merchant must authorize funding before staff can redeem it.
       if (flow.paymentConfirmedAt) {
@@ -1051,7 +1054,7 @@ const uberEatsOrderPlacedModalHandler = {
       const proofChannel = await getGmChannel(client, interaction.guild, 'proof');
       if (proofChannel?.isTextBased()) await proofChannel.send({ embeds: [buildUberEatsProofEmbed(interaction.guild, { ...flow, userId: context.ticketData.userId }, trackingLink)] }).catch((error) => logger.warn('Could not post Uber Eats proof:', { error: error.message }));
       } catch (error) { logger.warn('Could not post Uber Eats proof:', { error: error.message }); }
-      await interaction.editReply({ content: 'Order marked placed. Tracking link posted to the customer.' });
+      await interaction.editReply({ content: 'Order marked placed. Tracking link posted to the customer. ' + commissionStatus });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'modal', customId: interaction.customId, handler: 'ubereats_order_placed' });
     }

@@ -11,7 +11,7 @@ import {
   locked,
   mutate,
 } from '../src/services/gleemart/commissionLedger.js';
-import { notification, report, handle } from '../src/services/gleemart/commissions.js';
+import { recordPlacedUber, notification, report, handle } from '../src/services/gleemart/commissions.js';
 import { commissionTables } from '../src/utils/database/commissionTables.js';
 
 test('tiers use integer cents including inclusive endpoints', () => {
@@ -182,6 +182,31 @@ test(
     assert.match(await report(pool, 'g', 'history', staff, 1), /Correction/);
     assert.match(await report(pool, 'g', 'summary'), /3\.00.*6\.50/);
     assert.match(await report(pool, 'g', 'leaderboard', null, 1), /3\.00/);
+    const placement = {
+      stage: 'order_placed',
+      paymentConfirmedAt: new Date(),
+      orderPlacedAt: new Date(),
+      orderPlacedBy: staff,
+      finalTotal: 50.01,
+      customerTotal: 25.01,
+    };
+    const interaction = {
+      guild,
+      user: { id: staff },
+      channelId: '12345',
+      member: { roles: { cache: new Set(['role']) } },
+    };
+    const post = (changes = {}) => recordPlacedUber(interaction, pool, { ...placement, ...changes });
+    assert.match(await post({ paymentConfirmedAt: null }), /needs review/);
+    assert.match(await post({ stage: 'cancelled' }), /needs review/);
+    assert.match(await post({ finalTotal: 29.99 }), /minimum/);
+    assert.equal(sent, 3);
+    assert.match(await post(), /UE-12345.*8\.00/);
+    assert.match(current.content, /11\.00/);
+    assert.match(current.content, /25\.01/);
+    assert.match(await post(), /logged/);
+    assert.equal(sent, 4);
+    assert.equal(Number(await balance(pool, 'g', staff)), 1100);
     const paid = (await pool.query('SELECT * FROM gm_commissions WHERE id=1')).rows[0];
     assert.equal(paid.paid_by, owner);
     assert.ok(paid.paid_at);
