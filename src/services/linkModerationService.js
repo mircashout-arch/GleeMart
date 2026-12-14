@@ -1,46 +1,9 @@
+import { blockedFormat, findNonGifLinks } from './gifLinks.js';
 import { logEvent, EVENT_TYPES } from './loggingService.js';
 import { logger } from '../utils/logger.js';
 import { getTicketData } from '../utils/database.js';
 
 const STAFF_ROLE_NAME = /staff/i;
-const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>()]+|(?<![@\w])(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>()]*)?/gi;
-const GIF_HOSTS = new Set([
-  'tenor.com',
-  'www.tenor.com',
-  'media.tenor.com',
-  'giphy.com',
-  'www.giphy.com',
-  'media.giphy.com',
-]);
-
-function cleanUrl(candidate) {
-  return candidate.replace(/[.,!?;:]+$/g, '').replace(/[)\]}]+$/g, '');
-}
-
-function isAllowedGifUrl(candidate) {
-  try {
-    const url = new URL(/^https?:\/\//i.test(candidate) ? candidate : `https://${candidate.replace(/^www\./i, 'www.')}`);
-    const host = url.hostname.toLowerCase();
-    if (GIF_HOSTS.has(host)) {
-      if (/\.gif$/i.test(url.pathname)) return true;
-      if ((host === 'tenor.com' || host === 'www.tenor.com') && /\/view\/[^/]+/i.test(url.pathname)) return true;
-      if ((host === 'giphy.com' || host === 'www.giphy.com') && /\/gifs\/[^/]+/i.test(url.pathname)) return true;
-      return false;
-    }
-    if (host === 'cdn.discordapp.com' || host === 'media.discordapp.net') {
-      return /\.gif$/i.test(url.pathname);
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-function findNonGifLinks(content = '') {
-  const matches = content.match(URL_PATTERN) || [];
-  return matches.map(cleanUrl).filter((url) => url && !isAllowedGifUrl(url));
-}
-
 function getStaffBoundary(guild) {
   const staffRoles = guild.roles.cache.filter((role) => STAFF_ROLE_NAME.test(role.name));
   if (!staffRoles.size) return null;
@@ -87,7 +50,7 @@ export async function enforceLinkPolicy(message, client) {
 
   if (memberMayPostLinks(member, staffBoundary)) return false;
 
-  const blockedLinks = findNonGifLinks(message.content || '');
+  const blockedLinks = findNonGifLinks(message.content || '', message.embeds);
   if (!blockedLinks.length) return false;
 
   await message.delete().catch((error) => {
@@ -100,7 +63,7 @@ export async function enforceLinkPolicy(message, client) {
   });
 
   const warning = await message.channel.send({
-    content: `⚠️ <@${message.author.id}>, regular links aren't allowed here. GIF links from Tenor, Giphy, and Discord GIF attachments are allowed.`,
+    content: `⚠️ <@${message.author.id}>, regular links aren't allowed here. Share GIFs from Tenor, GIPHY, KLIPY or Discord without other links.`,
     allowedMentions: { users: [message.author.id] },
   }).catch(() => null);
 
@@ -126,12 +89,12 @@ export async function enforceLinkPolicy(message, client) {
     },
   });
 
-  logger.warn('Prohibited link removed by GleeMart link filter.', {
+  logger.warn(`Prohibited link removed by GleeMart link filter. Formats: ${blockedLinks.slice(0, 3).map(blockedFormat).join(', ')}`, {
     guildId: message.guild.id,
     channelId: message.channel.id,
     userId: message.author.id,
     messageId: message.id,
-    blockedLinks,
+    blockedCount: blockedLinks.length,
   });
 
   return true;
