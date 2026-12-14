@@ -8,7 +8,7 @@ const row = (...buttons) => new ActionRowBuilder().addComponents(...buttons);
 const btn = (id, label, style = ButtonStyle.Primary) =>
   new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
 
-export function completionMessage() {
+export function completionMessage(trackingLink) {
   return {
     embeds: [
       new EmbedBuilder()
@@ -16,7 +16,11 @@ export function completionMessage() {
         .setTitle('✅ Order Complete')
         .setDescription('Your Lyft ride has been booked. Thank you for ordering with GleeMart!\n\nPlease leave a quick vouch below. Use **Show Land** to share a ride arrival photo in vouches. If you have proof, upload the image in this ticket after submitting your vouch and GleeMart will automatically post it in **📸・proof**.')
     ],
-    components: [row(btn('vouch_request', '⭐ Leave Vouch', ButtonStyle.Success), showLandButton('lyft'))]
+    components: [row(
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Track').setURL(trackingLink),
+      btn('vouch_request', '⭐ Leave Review', ButtonStyle.Success),
+      showLandButton('lyft'),
+    )]
   };
 }
 
