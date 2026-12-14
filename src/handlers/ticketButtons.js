@@ -1,3 +1,4 @@
+import { showLandButton } from '../services/gleemart/showLand.js';
 import { pgDb } from '../utils/postgresDatabase.js';
 import { recordPlacedUber } from '../services/gleemart/commissions.js';
 import { ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
@@ -1016,12 +1017,12 @@ const uberEatsOrderPlacedModalHandler = {
       try { parsed = new URL(trackingLink); } catch { parsed = null; }
       if (!parsed || !/^https?:$/i.test(parsed.protocol)) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please enter a valid tracking/order link.' });
       const updatedFlow = { ...flow, stage: 'order_placed', orderPlacedAt: new Date().toISOString(), orderPlacedBy: interaction.user.id, trackingLink: parsed.href };
-      const fallback = { content: 'Your Uber Eats order has been placed.\nAmount paid: $' + Number(flow.customerTotal || 0).toFixed(2) + '\nTrack your order: <' + parsed.href + '>', allowedMentions: { parse: [] }, components: [{ type: 1, components: [{ type: 2, style: 1, custom_id: 'ubereats_review', label: 'Leave Review' }] }] };
+      const fallback = { content: 'Your Uber Eats order has been placed.\nAmount paid: $' + Number(flow.customerTotal || 0).toFixed(2) + '\nTrack your order: <' + parsed.href + '>', allowedMentions: { parse: [] }, components: [{ type: 1, components: [{ type: 2, style: 1, custom_id: 'ubereats_review', label: 'Leave Review' }, showLandButton('uber')] }] };
       if (fallback.content.length > 2000) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please use a shorter tracking link.' });
       let posted;
       try {
         if (parsed.href.length > 512) posted = await interaction.channel.send(fallback);
-        else posted = await interaction.channel.send({ content: '<@' + context.ticketData.userId + '>', allowedMentions: { users: [context.ticketData.userId] }, embeds: [buildUberEatsOrderPlacedEmbed(interaction.guild, flow.customerTotal)], components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Track', url: parsed.href }, { type: 2, style: 1, custom_id: 'ubereats_review', label: 'Leave Review' }] }] });
+        else posted = await interaction.channel.send({ content: '<@' + context.ticketData.userId + '>', allowedMentions: { users: [context.ticketData.userId] }, embeds: [buildUberEatsOrderPlacedEmbed(interaction.guild, flow.customerTotal)], components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Track', url: parsed.href }, { type: 2, style: 1, custom_id: 'ubereats_review', label: 'Leave Review' }, showLandButton('uber')] }] });
       } catch (error) {
         if (Number(error.code) !== 50035 || parsed.href.length > 512) throw error;
         posted = await interaction.channel.send(fallback);
