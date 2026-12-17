@@ -77,11 +77,11 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
   const everyone = guild.roles.everyone.id;
 
   // Use the existing server roles. Do not create replacement roles.
-  const custyRole = await getRole(guild, 'Custy', { create: false });
+  const custyRole = await guild.roles.fetch('1576393151680225290');
   const resolvedStaffRole = staffRole || await getRole(guild, 'Staff', { create: false });
 
   if (!custyRole) {
-    throw new Error('GleeMart setup could not find the existing "Custy" role. No replacement role was created.');
+    throw new Error('GleeMart setup could not find the existing customer role (1576393151680225290). No replacement role was created.');
   }
 
   if (!resolvedStaffRole) {
