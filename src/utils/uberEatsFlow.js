@@ -1,12 +1,29 @@
-import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
+import { ModalBuilder, TextInputBuilder, TextInputStyle, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 
 export const UBER_EATS_PAYMENT_METHODS = 'Chime • Zelle • Crypto';
+
+export function buildGroupLinkModal(fulfillmentType) {
+  const modal = new ModalBuilder()
+    .setCustomId(fulfillmentType ? `ubereats_group_link_modal:${fulfillmentType}` : 'ubereats_group_link_modal')
+    .setTitle(fulfillmentType ? `Step 2 · ${fulfillmentType === 'pickup' ? 'Pickup' : 'Delivery'} group link` : 'Uber Eats Group Link');
+
+  const linkInput = new TextInputBuilder()
+    .setCustomId('group_link')
+    .setLabel('Paste the Uber Eats group link')
+    .setStyle(TextInputStyle.Short)
+    .setPlaceholder('https://eats.uber.com/group-orders/.../join')
+    .setRequired(true)
+    .setMaxLength(1000);
+
+  modal.addComponents(new ActionRowBuilder().addComponents(linkInput));
+  return modal;
+}
 
 export function buildUberEatsFulfillmentChoiceEmbed(guild, customerMention) {
   return buildUberEatsFlowEmbed(guild, '🏃 Choose Pickup or Delivery', [
     '**Step 1 of 6 · Order Setup** ▱▱▱▱▱▱',
     '',
-    '**Choose how you want your food.**',
+    '**Choose Pickup or Delivery, then paste your Uber Eats group link.**',
     'Regular/VIP: **50% off** · Boosters: **60% off**',
     '',
     '**Pickup · 50% off (Boosters 60%)**',
@@ -145,7 +162,7 @@ export function buildUnlockHelpEmbed(guild) {
 
 export function buildReviewHelpEmbed(guild) {
   return buildUberEatsFlowEmbed(guild, 'Help for This Step', [
-    '**Choose pickup or delivery, then enter the restaurant and location.** For pickup, enter the restaurant’s full address. For delivery, enter your own full address, apartment/unit and phone. Review everything before continuing. You will see your price before payment.',
+    'Check the group cart and checkout screenshot with staff. You will see your price before payment.',
     '',
     '**Need a person?**',
     'Type your question in this ticket so staff can help.',
@@ -164,20 +181,14 @@ export function buildScreenshotHelpEmbed(guild) {
 }
 
 export function buildScreenshotPromptEmbed(guild, details = {}) {
-  return buildUberEatsFlowEmbed(guild, '📝 Send a Picture of Your Totals', [
-    '**Step 3 of 6 · Cart & Checkout Total** ▰▰▰▱▱▱',
+  const order = details.fulfillmentType === 'pickup' ? 'Pickup' : details.fulfillmentType === 'delivery' ? 'Delivery' : 'Uber Eats';
+  return buildUberEatsFlowEmbed(guild, `📸 ${order} · Send your checkout screenshot`, [
+    '**Step 3 of 6 · Checkout Total** ▰▰▰▱▱▱',
     '',
-    '1. Open **Go to checkout** in Uber Eats. **Stop before placing or paying.**',
-    '2. Screenshot your **CHECKOUT totals: Total, fees and taxes** — items or Subtotal alone aren’t enough.',
-    '3. Upload it here. **No reply is needed.** Then **unlock your group order**.',
-    '',
-    'Need a visual? Use **See Screenshot Examples**.',
-  ].join('\n'))
-    .addFields(
-      { name: '🍽️ Restaurant', value: String(details.restaurant || details.restaurantName || 'Not provided'), inline: false },
-      { name: '📍 Delivery Address', value: String(details.address || details.deliveryAddress || 'Not provided'), inline: false },
-      { name: '👤 Customer', value: String(details.customerMention || 'Customer'), inline: false },
-    );
+    'Open **Go to checkout** in Uber Eats. **Do not place the order.**',
+    'Upload a screenshot here showing the **final Total, fees and taxes**.',
+    'Hide payment details. A subtotal alone is not enough.',
+  ].join('\n'));
 }
 
 export function extractCheckoutDetailsFromOcr(text) {
@@ -202,11 +213,11 @@ export function buildStaffReviewEmbed(guild, screenshotUrl = null, details = {})
   const groupLink = details.groupLink || '';
   const description = [
     '**Step 4 of 6 · Staff Review** ▰▰▰▰▱▱\n\n**Your group link and totals screenshot are saved.**',
-    `**Customer:** ${details.customerMention || 'Customer'} — check the restaurant, group link and delivery address below.`,
+    `**Customer:** ${details.customerMention || 'Customer'} — check the restaurant and group cart below.`,
     '**Confirm Cart Details** continues to staff pricing; it does not place or pay for the order.',
     '**Staff:** inspect the checkout Total, fees and taxes before setting the customer’s price.',
     '',
-    '📦 **Your food will be delivered to whatever address the group order is set to** — make sure it matches your delivery address below.',
+    details.fulfillmentType === 'pickup' ? 'Verify the pickup location in Uber Eats.' : 'Verify the delivery address in the Uber Eats group cart.',
     '',
     '**Cart over the limit?** Split it into 2 orders. Place the first, then tap **Build Another Cart** and reuse the same link.',
   ].join('\n');
@@ -214,7 +225,7 @@ export function buildStaffReviewEmbed(guild, screenshotUrl = null, details = {})
   const embed = buildUberEatsFlowEmbed(guild, 'Review Cart Before Pricing', description)
     .addFields(
       { name: '🍽️ Restaurant', value: String(details.restaurant || 'See checkout screenshot'), inline: false },
-      { name: '📍 Address', value: String(details.address || 'See checkout screenshot'), inline: false },
+      { name: details.fulfillmentType === 'pickup' ? '🏃 Pickup' : '📍 Delivery', value: details.fulfillmentType === 'pickup' ? 'Confirm the pickup location in the group cart.' : String(details.address || 'See checkout screenshot'), inline: false },
       { name: '🔗 Group Link', value: groupLink ? `[Join Cart](${groupLink})` : 'See ticket history', inline: false },
       { name: '📞 Phone', value: String(details.phone || 'N/A'), inline: false },
       { name: '👤 Customer', value: String(details.customerMention || 'Customer'), inline: false },
@@ -260,12 +271,7 @@ export function buildGroupLinkReceivedEmbed(guild, groupLink = null, details = {
     '2. Come back here and press **I Unlocked My Group Order**.',
     '',
     'Keep the group unlocked. Staff reviews your cart next. Staff will also check the screenshot’s final Total.',
-  ].join('\n'))
-    .addFields(
-      { name: '🍽️ Restaurant', value: String(details.restaurant || details.restaurantName || 'See ticket details'), inline: false },
-      { name: '📍 Delivery Address', value: String(details.address || details.deliveryAddress || 'See ticket details'), inline: false },
-      { name: '👤 Customer', value: String(details.customerMention || 'Customer'), inline: false },
-    );
+  ].join('\n'));
   if (screenshotUrl) embed.setImage(screenshotUrl);
   return embed;
 }
