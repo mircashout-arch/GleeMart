@@ -403,8 +403,10 @@ class TitanBot extends Client {
       }
 
       logger.info('✅ Graceful shutdown complete');
-  shutdownLog('Bot stopped successfully.');
-      process.exit(0);
+      shutdownLog('Bot stopped successfully.');
+      // Successful cleanup must still signal a fatal failure to Railway.
+      const fatal = reason === 'UNCAUGHT_EXCEPTION' || reason === 'STARTUP_ERROR';
+      process.exit(fatal ? 1 : 0);
     } catch (error) {
       logger.error('Error during shutdown:', error);
       process.exit(1);
