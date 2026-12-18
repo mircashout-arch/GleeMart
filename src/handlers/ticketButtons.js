@@ -16,6 +16,7 @@ import { checkRateLimit } from '../utils/rateLimiter.js';
 import { replyUserError, ErrorTypes, handleInteractionError, createError } from '../utils/errorHandler.js';
 import { getTicketPermissionContext } from '../utils/ticket/ticketPermissions.js';
 import {
+  buildGroupLinkModal,
   buildGroupLinkReceivedEmbed,
   buildUnlockButtons,
   buildUberEatsFulfillmentChoiceEmbed,
@@ -303,59 +304,7 @@ const uberEatsFulfillmentHandler = {
         return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please choose Pickup or Delivery.' });
       }
 
-      const modal = new ModalBuilder()
-        .setCustomId(`ubereats_delivery_details_modal:${fulfillmentType}`)
-        .setTitle('Delivery Order Details');
-
-      const restaurant = new TextInputBuilder()
-        .setCustomId('restaurant_name')
-        .setLabel('Restaurant Name (full name please)')
-        .setStyle(TextInputStyle.Short)
-        .setPlaceholder('Wendy’s')
-        .setRequired(true)
-        .setMaxLength(100);
-
-      const address = new TextInputBuilder()
-        .setCustomId('delivery_address')
-        .setLabel('Your Delivery Address (NOT restaurant)')
-        .setStyle(TextInputStyle.Short)
-        .setPlaceholder('123 0 Place, City, State, ZipCode')
-        .setRequired(true)
-        .setMaxLength(200);
-
-      const orderName = new TextInputBuilder()
-        .setCustomId('order_name')
-        .setLabel('Name on the Order (optional)')
-        .setStyle(TextInputStyle.Short)
-        .setPlaceholder('Your name')
-        .setRequired(false)
-        .setMaxLength(100);
-
-      const phone = new TextInputBuilder()
-        .setCustomId('phone')
-        .setLabel('Your Phone Number (optional)')
-        .setStyle(TextInputStyle.Short)
-        .setPlaceholder('(555) 555-5555')
-        .setRequired(false)
-        .setMaxLength(30);
-
-      const instructions = new TextInputBuilder()
-        .setCustomId('delivery_instructions')
-        .setLabel('Delivery Instructions (optional)')
-        .setStyle(TextInputStyle.Paragraph)
-        .setPlaceholder('Gate code, apartment/unit, handoff notes...')
-        .setRequired(false)
-        .setMaxLength(500);
-
-      modal.addComponents(
-        new ActionRowBuilder().addComponents(restaurant),
-        new ActionRowBuilder().addComponents(address),
-        new ActionRowBuilder().addComponents(orderName),
-        new ActionRowBuilder().addComponents(phone),
-        new ActionRowBuilder().addComponents(instructions),
-      );
-
-      await interaction.showModal(modal);
+      await interaction.showModal(buildGroupLinkModal(fulfillmentType));
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: `ubereats_${fulfillmentType}`, handler: 'ubereats_fulfillment_choice' });
     }
@@ -410,7 +359,7 @@ const uberEatsFulfillmentHelpHandler = {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       await assertUberEatsCustomer(interaction, client, 'view help for this step');
       await interaction.channel.send({
-        embeds: [buildUberEatsFlowEmbed(interaction.guild, 'Help With This Step', 'Choose **Pickup** or **Delivery**. For delivery, enter the restaurant and your own delivery address. Staff will review your details before you continue to the Uber Eats group link.')],
+        embeds: [buildUberEatsFlowEmbed(interaction.guild, 'Help With This Step', 'Choose **Pickup** or **Delivery**. Paste your Uber Eats group order invite in the form, then upload a screenshot of your checkout total here.')],
       });
       await interaction.editReply({ content: 'Help posted in this ticket.' });
     } catch (error) {
@@ -604,9 +553,20 @@ const uberEatsGroupLinkModalHandler = {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       const ticketData = await getTicketData(interaction.guildId, interaction.channelId);
-      if (!ticketData) {
-        return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'This is not a ticket channel.' });
+      if (!ticketData || String(ticketData.userId) !== String(interaction.user.id)) {
+        return interaction.editReply({ content: 'Only the customer who opened this ticket can submit the group link.' });
       }
+
+      const flow = ticketData.uberEatsFlow || {};
+      // Older tickets use the unsuffixed modal after their details review.
+      const [, choice] = interaction.customId.split(':');
+      const validStep = choice
+        ? ['pickup', 'delivery'].includes(choice) && flow.stage === 'awaiting_fulfillment'
+        : ['awaiting_group_link', 'details_review'].includes(flow.stage);
+      if (!validStep) {
+        return interaction.editReply({ content: 'This form is no longer active. Follow the latest instructions in your ticket.' });
+      }
+      const fulfillmentType = choice || flow.fulfillmentType;
 
       const groupLink = interaction.fields.getTextInputValue('group_link')
         .replace(/[\u200B-\u200D\uFEFF]/g, '')
@@ -652,12 +612,22 @@ const uberEatsGroupLinkModalHandler = {
       await saveTicketData(interaction.guildId, interaction.channelId, {
         ...ticketData,
         uberEatsFlow: {
-          ...(ticketData.uberEatsFlow || {}),
+          ...flow,
+          fulfillmentType,
           stage: 'awaiting_screenshot',
           groupLink,
           groupLinkSubmittedAt: new Date().toISOString(),
         },
       });
+
+      await interaction.channel.send({
+        embeds: [buildScreenshotPromptEmbed(interaction.guild, {
+          fulfillmentType,
+          customerMention: `<@${ticketData.userId}>`,
+        })],
+        components: buildScreenshotButtons(),
+      });
+      await interaction.editReply({ content: 'Link saved. Upload your checkout screenshot here.' });
 
       const ticketNumber =
         ticketData.ticketNumber ||
@@ -675,18 +645,7 @@ const uberEatsGroupLinkModalHandler = {
           executorId: interaction.user.id,
           metadata: { groupLink, submittedAt: new Date().toISOString() },
         },
-      });
-
-      const savedFlow = ticketData.uberEatsFlow || {};
-      await interaction.channel.send({
-        embeds: [buildScreenshotPromptEmbed(interaction.guild, {
-          restaurantName: savedFlow.restaurantName,
-          deliveryAddress: savedFlow.deliveryAddress,
-          customerMention: `<@${ticketData.userId}>`,
-        })],
-        components: buildScreenshotButtons(),
-      });
-      await interaction.editReply({ content: 'Order setup complete. Step 3 checkout screenshot instructions are now posted in this ticket.' });
+      }).catch(() => logger.warn('Unable to log Uber Eats group link'));
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'modal', handler: 'ubereats_group_link' });
     }
@@ -721,6 +680,7 @@ const uberEatsGroupUnlockHandler = {
       // layout: screenshot + cart review + staff controls.
       await interaction.channel.send({
         embeds: [buildStaffReviewEmbed(interaction.guild, updatedFlow.screenshotUrl, {
+          fulfillmentType: updatedFlow.fulfillmentType,
           restaurant: updatedFlow.checkoutDetails?.restaurant || updatedFlow.restaurantName,
           address: updatedFlow.checkoutDetails?.address || updatedFlow.deliveryAddress,
           phone: updatedFlow.checkoutDetails?.phone || updatedFlow.phone,
@@ -1209,20 +1169,7 @@ const uberEatsGroupLinkHandler = {
   async execute(interaction) {
     if (!(await ensureGuildContext(interaction))) return;
 
-    const modal = new ModalBuilder()
-      .setCustomId('ubereats_group_link_modal')
-      .setTitle('Uber Eats Group Link');
-
-    const linkInput = new TextInputBuilder()
-      .setCustomId('group_link')
-      .setLabel('Paste the Uber Eats group link')
-      .setStyle(TextInputStyle.Short)
-      .setPlaceholder('https://eats.uber.com/group-orders/.../join')
-      .setRequired(true)
-      .setMaxLength(1000);
-
-    modal.addComponents(new ActionRowBuilder().addComponents(linkInput));
-    await interaction.showModal(modal);
+    await interaction.showModal(buildGroupLinkModal());
   },
 };
 
