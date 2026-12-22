@@ -5,7 +5,7 @@ import { isStaff, gmLog } from '../../../services/gleemart/common.js';
 import { LYFT_RIDE_TYPES } from '../../../services/gleemart/config.js';
 import * as lyft from '../../../services/gleemart/lyft.js';
 import { vouchModal, skipProof } from '../../../services/gleemart/vouches.js';
-import { createVipRequest, confirmVipPayment, declineVipRequest, requestButtons, isActiveVip } from '../../../services/gleemart/vip.js';
+import { openVipTicket, confirmVipPayment, declineVipRequest, requestButtons, isActiveVip } from '../../../services/gleemart/vip.js';
 
 const E = MessageFlags.Ephemeral;
 const deny = (i, content) => i.reply({ content, flags: E });
@@ -102,13 +102,8 @@ const vouchSkipProof = { name: 'vouch_skip_proof', async execute(i, client) {
 
 const vipRequest = { name: 'vip_request', async execute(i, client) {
   await i.deferReply({ flags: E });
-  if (await isActiveVip(client, i.guildId, i.user.id)) return i.editReply('You already have an active VIP. When it expires, open a ticket to renew.');
-  const state = await getState(client, i.guildId);
-  if (Object.values(state.vipRequests).some((r) => r.userId === i.user.id && r.status === 'pending')) {
-    return i.editReply('You already have a pending VIP payment request.');
-  }
-  await createVipRequest(client, i.guild, i.user.id);
-  await i.editReply('Request sent. Staff will verify your payment manually and assign VIP once confirmed.');
+  const result = await openVipTicket(client, i.guild, i.user.id);
+  await i.editReply(result);
 } };
 
 const vipConfirm = { name: 'vip_confirm', async execute(i, client, [id]) {

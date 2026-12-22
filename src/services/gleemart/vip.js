@@ -1,3 +1,5 @@
+import { Mutex } from '../../utils/mutex.js';
+import { ChannelType } from 'discord.js';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
 import { PRICING, PAYMENT_METHODS } from './config.js';
 export const VIP_ROLE_ID = '1576785008872657028';
@@ -22,7 +24,7 @@ const requestButtons = (id, disabled = false) => new ActionRowBuilder().addCompo
 );
 
 /** Post a payment request in vip-payments. Never confirms anything itself. */
-export async function createVipRequest(client, guild, userId, { requestedBy } = {}) {
+export async function createVipRequest(client, guild, userId, { requestedBy, ticketId } = {}) {
   const ch = await getGmChannel(client, guild, 'vipPayments');
   if (!ch?.isTextBased()) throw new Error('The vip-payments channel is not set up. Run /gleemart setup first.');
   const id = `${userId}-${Date.now().toString(36)}`;
@@ -31,9 +33,10 @@ export async function createVipRequest(client, guild, userId, { requestedBy } = 
     .setColor('#F1C40F')
     .setDescription(`<@${userId}> requested **VIP** — $${PRICING.vipPriceUsd}/month, ${PRICING.vipDiscountPercent}% OFF Uber Eats and Lyft.\n\n**Separate reward:** Up to ${PRICING.vipRewardMaxUsd} after each eligible completed paid transaction, subject to merchant-funded authorization.\n\n**Payment:** ${PAYMENT_METHODS.join(' • ')}\nStaff: verify the payment manually, then press **Confirm Payment**.`)
     .setFooter({ text: requestedBy ? `Requested by staff ${requestedBy}` : 'Requested by customer' });
+  if (ticketId) embed.addFields({ name: 'Private VIP ticket', value: `<#${ticketId}>` });
   const msg = await ch.send({ embeds: [embed], components: [requestButtons(id)] });
   await updateState(client, guild.id, (s) => {
-    s.vipRequests[id] = { userId, status: 'pending', messageId: msg.id, createdAt: new Date().toISOString() };
+    s.vipRequests[id] = { userId, ticketId, status: 'pending', messageId: msg.id, createdAt: new Date().toISOString() };
   });
   return id;
 }
@@ -104,4 +107,41 @@ export async function sweepVipExpirations(client) {
       logger.warn(`VIP sweep failed for ${guild.id}: ${e.message}`);
     }
   }
+}
+
+export function vipPanel() {
+  const embed = new EmbedBuilder().setTitle('💎 VIP').setColor('#F1C40F').setDescription([
+    `**${PRICING.vipDiscountPercent}% off Uber Eats orders and Lyft rides**`,
+    `VIP costs **$${PRICING.vipPriceUsd} per month**. Tap **Request VIP** below to open a private ticket.`,
+    'Staff verify your payment manually. Your month starts when they confirm it. To renew, open a ticket after expiry.',
+    `**Payments** · ${PAYMENT_METHODS.join(' • ')}`,
+    `A separate merchant-funded reward of up to $${PRICING.vipRewardMaxUsd} per eligible completed paid transaction requires merchant authorization.`,
+  ].join('\n\n'));
+  const button = new ButtonBuilder().setCustomId('vip_request').setLabel('Request VIP').setStyle(ButtonStyle.Success);
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(button)] };
+}
+
+export function openVipTicket(client, guild, userId) {
+  return Mutex.runExclusive(`vip-ticket:${guild.id}:${userId}`, async () => {
+    if (await isActiveVip(client, guild.id, userId)) return 'VIP is already active. Return after expiry to renew.';
+    const state = await getState(client, guild.id);
+    const pending = Object.values(state.vipRequests).find(r => r.userId === userId && r.status === 'pending');
+    if (pending) return pending.ticketId ? `Your VIP ticket is <#${pending.ticketId}>.` : 'Staff already have your VIP payment request.';
+    const panel = await getGmChannel(client, guild, 'vip');
+    if (!panel?.threads) return 'Please ask staff to check the VIP channel setup.';
+    let thread;
+    try {
+      thread = await panel.threads.create({
+        name: `vip-${userId}`, type: ChannelType.PrivateThread, invitable: false,
+      });
+      await thread.members.add(userId);
+      await thread.send(`**VIP · $${PRICING.vipPriceUsd}/month** — ${PRICING.vipDiscountPercent}% off Uber Eats and Lyft. Tell staff which payment method you prefer (${PAYMENT_METHODS.join(' • ')}). Never post card details or passwords. Staff will verify your payment manually.`);
+      await createVipRequest(client, guild, userId, { ticketId: thread.id });
+      return `Your private VIP ticket is <#${thread.id}>.`;
+    } catch (error) {
+      logger.error('VIP ticket creation failed', error);
+      if (thread) await thread.setArchived(true).catch(() => null);
+      return 'Could not finish opening your VIP ticket. Please contact staff.';
+    }
+  });
 }

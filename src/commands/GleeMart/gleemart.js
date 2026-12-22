@@ -4,7 +4,7 @@ import { setupLayout, refreshUberEatsInfo } from '../../services/gleemart/setup.
 import { setServiceStatus } from '../../services/gleemart/status.js';
 import { postGleeMartAnnouncement } from '../../services/gleemart/announcement.js';
 import { syncAllBoosters } from '../../services/gleemart/boosters.js';
-import { createVipRequest } from '../../services/gleemart/vip.js';
+import { createVipRequest, vipPanel } from '../../services/gleemart/vip.js';
 import { quote } from '../../services/gleemart/pricing.js';
 import { redeemVipReward } from '../../services/gleemart/rewards.js';
 import { getGmChannel } from '../../services/gleemart/common.js';
@@ -32,18 +32,7 @@ async function postPanels(client, guild) {
     `💎 **VIP** — ${PRICING.vipDiscountPercent}% OFF both • ${PRICING.vipPriceUsd}/month • separate merchant-funded reward up to ${PRICING.vipRewardMaxUsd} after eligible completed paid transactions`,
     `🚀 **Boosters** — ${PRICING.boosterDiscountPercent}% OFF both (does not stack)`,
     '', `**Payments:** ${pay}`].join('\n'))] });
-  const vipPayload = { embeds: [new EmbedBuilder().setColor('#F1C40F').setTitle('💎 VIP').setDescription([
-    `${PRICING.vipPriceUsd}/month for **${PRICING.vipDiscountPercent}% OFF** Uber Eats and Lyft. Plus a **separate merchant-funded reward worth up to ${PRICING.vipRewardMaxUsd}** per eligible completed paid transaction, subject to merchant authorization.`,
-    'Payment is verified manually by staff; VIP lasts one month from confirmation.',
-    'To renew after it expires, open a ticket.', '', `**Payments:** ${pay}`].join('\n'))],
-    components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('vip_request').setLabel('Request VIP').setStyle(ButtonStyle.Success))] };
-  const vipChannel = await getGmChannel(client, guild, 'vip');
-  if (vipChannel?.isTextBased()) {
-    const recent = await vipChannel.messages.fetch({ limit: 50 });
-    const existingVipPanel = recent.find((message) => message.author?.id === client.user.id && message.embeds?.[0]?.title === '💎 VIP');
-    if (existingVipPanel) { await existingVipPanel.edit(vipPayload); posts.push('vip (updated existing panel)'); }
-    else { await vipChannel.send(vipPayload); posts.push('vip'); }
-  }
+  await send('vip', vipPanel());
   await send('boosters', { embeds: [new EmbedBuilder().setColor('#F47FFF').setTitle('🚀 Boosters').setDescription(
     `Boost the server to get the **Boosters** role and **${PRICING.boosterDiscountPercent}% OFF** eligible Uber Eats and Lyft transactions instead of 50%. Discounts do not stack, and minimums still apply.`)] });
   return posts;
@@ -57,6 +46,7 @@ export default {
     .setDMPermission(false)
     .addSubcommand((s) => s.setName('setup').setDescription('Create the GleeMart channels/roles (never touches Uber Eats).')
       .addRoleOption((o) => o.setName('staff_role').setDescription('Role that can see staff channels and Lyft tickets')))
+    .addSubcommand((s) => s.setName('vip-panel').setDescription('Post a fresh Request VIP panel in the VIP channel.'))
     .addSubcommand((s) => s.setName('panels').setDescription('Refresh Lyft, pricing, VIP and Booster panels without duplication.'))
     .addSubcommand((s) => s.setName('refresh-info').setDescription('Refresh the existing Uber Eats info text without resetting channels or tickets.'))
     .addSubcommand((s) => s.setName('announcement').setDescription('Post the full GleeMart introduction in announcements (one time).'))
@@ -87,6 +77,12 @@ export default {
         const r = await setupLayout(client, interaction.guild, { staffRole: interaction.options.getRole('staff_role') });
         syncAllBoosters(client, interaction.guild).catch(() => null);
         return reply(`Created: ${r.created.join(', ') || 'nothing'}\nReused: ${r.reused.length}\nSkipped: ${r.skipped.join('; ') || 'none'}\nUber Eats channels were not touched.`);
+      }
+      if (sub === 'vip-panel') {
+        const channel = await getGmChannel(client, interaction.guild, 'vip');
+        if (!channel?.isTextBased()) return reply('VIP channel missing. Run /gleemart setup first.');
+        const message = await channel.send(vipPanel());
+        return reply(`VIP panel posted in ${channel}. ${message.url}`);
       }
       if (sub === 'panels') return reply(`Refreshed: ${(await postPanels(client, interaction.guild)).join(', ') || 'nothing (run /gleemart setup first)'}`);
       if (sub === 'refresh-info') {
