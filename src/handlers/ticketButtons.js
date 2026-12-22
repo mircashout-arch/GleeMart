@@ -1,3 +1,4 @@
+import { honeyRequestButton, honeyEnabled, paymentQuoteWithHoney, withHoneyTicket } from '../services/gleemart/honeyTickets.js';
 import { showLandButton } from '../services/gleemart/showLand.js';
 import { pgDb } from '../utils/postgresDatabase.js';
 import { recordPlacedUber } from '../services/gleemart/commissions.js';
@@ -801,7 +802,7 @@ const uberEatsStaffVerifyHandler = {
       // then require staff to confirm payment before the order can proceed.
       await interaction.channel.send({
         embeds: [buildPaymentResultEmbed(interaction.guild, flow.finalTotal, flow.customerTotal, flow.discountPercent || 50)],
-        components: buildUberEatsPaymentConfirmationButtons(),
+        components: [...buildUberEatsPaymentConfirmationButtons(), ...((await honeyEnabled(client, interaction.guildId).catch(() => false)) ? [honeyRequestButton()] : [])],
       });
 
       await interaction.editReply({ content: `Cart verified. The ${flow.discountPercent || 50}% OFF payment amount is now posted for the customer.` });
@@ -817,9 +818,13 @@ const uberEatsPaymentConfirmedHandler = {
     try {
       if (!(await ensureGuildContext(interaction))) return;
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      return await withHoneyTicket(interaction, async () => {
       const context = await assertTicketPermission(interaction, client, 'confirm that the customer payment was received', {}, 5000);
-      const flow = context.ticketData.uberEatsFlow || {};
+      let flow = context.ticketData.uberEatsFlow || {};
       if (flow.stage !== 'verified') return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Payment can only be confirmed after the cart has been verified and the customer has been given the payment amount.' });
+      const honeyQuote = await paymentQuoteWithHoney(client, interaction.guildId, interaction.channelId, context.ticketData);
+      if (!honeyQuote.ok) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: honeyQuote.message });
+      flow = honeyQuote.flow;
       const paymentConfirmedAt = new Date().toISOString();
       const updatedTicket = { ...context.ticketData, uberEatsFlow: { ...flow, stage: 'placing_order', paymentConfirmedAt, paymentConfirmedBy: interaction.user.id } };
       await saveTicketData(interaction.guildId, interaction.channelId, updatedTicket);
@@ -843,6 +848,7 @@ const uberEatsPaymentConfirmedHandler = {
         }
       }, 60 * 60 * 1000);
       await interaction.editReply({ content: 'Payment confirmed. The order is now being placed.' });
+      });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_payment_confirmed' });
     }

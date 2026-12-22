@@ -1,3 +1,4 @@
+import { honeyJoin } from '../services/gleemart/honeyTracking.js';
 import { Events } from 'discord.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
 import { getWelcomeConfig } from '../utils/database.js';
@@ -15,6 +16,7 @@ export default {
   async execute(member) {
     try {
         const { guild, user } = member;
+        await honeyJoin(member).catch(error => logger.warn('Honey join: ' + error.message));
         
         const config = await getGuildConfig(member.client, guild.id);
         
