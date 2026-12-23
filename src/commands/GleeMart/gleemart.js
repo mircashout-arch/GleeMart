@@ -1,3 +1,6 @@
+import { referral } from '../../services/gleemart/referrals.js';
+import { LedgerError } from '../../services/gleemart/commissionLedger.js';
+import { pgDb } from '../../utils/postgresDatabase.js';
 import { EmbedBuilder, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { setupLayout, refreshUberEatsInfo } from '../../services/gleemart/setup.js';
@@ -46,6 +49,14 @@ export default {
     .setDMPermission(false)
     .addSubcommand((s) => s.setName('setup').setDescription('Create the GleeMart channels/roles (never touches Uber Eats).')
       .addRoleOption((o) => o.setName('staff_role').setDescription('Role that can see staff channels and Lyft tickets')))
+    .addSubcommand(s => s.setName('referral').setDescription('Owner only • manage Uber Eats referral credit')
+      .addStringOption(o => o.setName('action').setDescription('Referral action').setRequired(true)
+        .addChoices(...['balance','award','redeem-uber','reverse'].map(value => ({ name: value, value }))))
+      .addUserOption(o => o.setName('referrer').setDescription('Credit holder').setRequired(true))
+      .addUserOption(o => o.setName('customer').setDescription('New referred customer for award'))
+      .addStringOption(o => o.setName('order').setDescription('Unique order ID, or original ID for reversal').setMaxLength(80))
+      .addIntegerOption(o => o.setName('dollars').setDescription('Whole dollars applied to an Uber Eats order').setMinValue(1))
+      .addBooleanOption(o => o.setName('verified').setDescription('Verified first completed paid order, no refund or alt, or authorized Uber Eats redemption')))
     .addSubcommand((s) => s.setName('vip-panel').setDescription('Post a fresh Request VIP panel in the VIP channel.'))
     .addSubcommand((s) => s.setName('panels').setDescription('Refresh Lyft, pricing, VIP and Booster panels without duplication.'))
     .addSubcommand((s) => s.setName('refresh-info').setDescription('Refresh the existing Uber Eats info text without resetting channels or tickets.'))
@@ -77,6 +88,21 @@ export default {
         const r = await setupLayout(client, interaction.guild, { staffRole: interaction.options.getRole('staff_role') });
         syncAllBoosters(client, interaction.guild).catch(() => null);
         return reply(`Created: ${r.created.join(', ') || 'nothing'}\nReused: ${r.reused.length}\nSkipped: ${r.skipped.join('; ') || 'none'}\nUber Eats channels were not touched.`);
+      }
+      if (sub === 'referral') {
+        const o = interaction.options;
+        const user = o.getUser('referrer');
+        try {
+          const total = await referral(pgDb.pool, interaction.guildId, {
+            actor: interaction.user.id, owner: interaction.guild.ownerId, user,
+            action: o.getString('action'), reference: o.getString('order'), customer: o.getUser('customer'),
+            dollars: o.getInteger('dollars'), verified: o.getBoolean('verified'),
+          });
+          return reply(`Uber Eats credit for <@${user.id}> · $${Math.max(0,total)} available${total < 0 ? ' · $' + (-total) + ' reversed credit pending offset' : ''}`);
+        } catch (error) {
+          if (error instanceof LedgerError) return reply(error.message);
+          throw error;
+        }
       }
       if (sub === 'vip-panel') {
         const channel = await getGmChannel(client, interaction.guild, 'vip');
