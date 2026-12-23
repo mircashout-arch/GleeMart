@@ -95,11 +95,7 @@ export default {
           return reply('Only the GleeMart owner can format this announcement.');
         }
         const channel = await interaction.guild.channels.fetch('1585180422159994970');
-        const post = await channel.messages.fetch('1585180548408541207');
-        if (post.author.id !== client.user.id || !post.content.includes('GleeMart Referral Rewards')) {
-          return reply('Could not verify the original referral post.');
-        }
-        await post.edit({ content: [
+        const content = [
           '🐝 GleeMart Referral Rewards',
           'Earn $1 in Uber Eats credit for every new customer you refer who completes their first verified, legitimately paid order.',
           '',
@@ -112,8 +108,22 @@ export default {
           '- Credits are exclusive to Uber Eats and cannot be used for Lyft or exchanged for cash.',
           '',
           'Referral rewards are subject to authorized payment verification.',
-        ].join('\n'), allowedMentions: { parse: [] } });
-        return reply(`Updated ${post.url}`);
+        ].join('\n');
+        const recent = await channel.messages.fetch({ limit: 100 });
+        const matches = recent.filter(m => m.author.id === client.user.id
+          && m.content.includes('GleeMart Referral Rewards')
+          && m.content.includes('Simply inviting someone does not qualify.'));
+        if (matches.size > 1) return reply('Multiple referral posts found. No changes made.');
+        const post = matches.first();
+        const payload = { content, allowedMentions: { parse: [] } };
+        if (!post && recent.size) return reply('No verified referral announcement found. No changes made.');
+        try {
+          const result = post ? await post.edit(payload) : await channel.send(payload);
+          return reply(`Referral announcement saved. ${result.url}`);
+        } catch (error) {
+          if (error.code === 10008) return reply('The post disappeared. Run the command again to refresh.');
+          throw error;
+        }
       }
       if (sub === 'referral') {
         const o = interaction.options;
