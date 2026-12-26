@@ -12,6 +12,29 @@ const notify = (user, title, description, color) =>
     })
     .catch(() => console.warn('Vouch DM unavailable'));
 
+// Discord can expose an uploaded embed image only through embed.image.url.
+function reviewPhoto(message) {
+  const file = message.attachments?.first?.();
+  if (file?.url && file.name) return file;
+  for (const embed of message.embeds ?? []) {
+    for (const url of [embed.image?.url, embed.image?.proxyURL]) {
+      if (!url || !URL.canParse(url)) continue;
+      const parsed = new URL(url);
+      if (
+        ![
+          'https://cdn.discordapp.com',
+          'https://media.discordapp.net',
+        ].includes(parsed.origin)
+      )
+        continue;
+      const match = parsed.pathname.match(
+        /^\/attachments\/\d+\/\d+\/(vouch\.(?:png|jpe?g|gif|webp))$/i,
+      );
+      if (match) return { url, name: match[1] };
+    }
+  }
+}
+
 export async function installVouches(
   client,
   db,
@@ -186,7 +209,14 @@ export async function installVouches(
             'UPDATE reviewed_vouches SET credited_at=$1 WHERE id=$2',
             [new Date(now), row.id],
           );
-        const photo = (await i.message.fetch(true)).attachments.first();
+        const fresh = await i.message.fetch(true);
+        const photo = reviewPhoto(fresh) ?? reviewPhoto(i.message);
+        if (!photo) {
+          await conn.query('ROLLBACK');
+          return i.editReply(
+            'Discord did not return the review image. Nothing was posted or credited. Please request a new upload.',
+          );
+        }
         const target = await client.channels.fetch(channelId);
         const total = stats.total + Number(credit);
         const progress = ((total - 1) % 5) + 1;
@@ -252,6 +282,13 @@ export async function installVouches(
     } catch (e) {
       await conn.query('ROLLBACK');
       report(e);
+      console.error(
+        'Review location',
+        e.stack
+          ?.split('\n')
+          .find((line) => line.includes('vouches.js:'))
+          ?.trim(),
+      );
       return i.editReply(
         'Review failed. Check the public channel before retrying.',
       );
