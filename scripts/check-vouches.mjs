@@ -102,11 +102,17 @@ test('private review, staff authorization, replay and daily credit', async (t) =
   await submit('10');
   assert.equal(deleted, 1);
   assert.match(dms[0].embeds[0].title, /Submitted/);
+  const imageUrl =
+    'https://cdn.discordapp.com/attachments/222/333/vouch.jpeg?ex=123&hm=abc';
+  reviews[0].attachments = new Collection();
+  reviews[0].embeds[0].image = { url: imageUrl };
   await decide(reviews[0], 'Accept', false);
   assert.equal(posts.length, 0);
   await decide(reviews[0]);
   await decide(reviews[0]);
   assert.equal(posts.length, 1);
+  assert.equal(posts[0].files[0].attachment, imageUrl);
+  assert.equal(posts[0].embeds[0].image.url, 'attachment://vouch.jpeg');
   assert.equal(dms.at(-1).embeds[0].title, '✅ Vouch Approved');
   assert.ok(
     dms
