@@ -14,7 +14,7 @@ import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
 
 const TICKET_OPENER_ROLE_ID = '1576393151680225290';
 
-const PANEL_MESSAGE = `:svc_ubereats: **50% OFF Uber Eats — Delivery Only**
+const PANEL_MESSAGE = `:svc_ubereats: **50% OFF Direct Eats — Delivery Only**
 Your favorites, for less. Open a ticket and we’ll guide you through your order.
 
 🛒 **Minimum $30 order**
@@ -22,9 +22,9 @@ Your favorites, for less. Open a ticket and we’ll guide you through your order
 🛵 **Delivery only**
 
 **Start Here**
-1. Open a ticket and send your Uber Eats group link.
+1. Open a ticket and send your Direct Eats group link.
 2. Place your order through the group link.
-3. Send a screenshot of your final Uber Eats total at checkout.
+3. Send a screenshot of your final Direct Eats total at checkout.
 4. GleeMart will calculate your price with **50% OFF** (or **60% OFF** for Boosters).
 
 :cur_money_bag: **Accepted Payments**
@@ -48,8 +48,8 @@ import { refreshUberEatsInfo } from '../../services/gleemart/setup.js';
 export default {
     data: new SlashCommandBuilder()
         .setName('ubereatspanel')
-        .setDescription('Post the GleeMart Uber Eats ticket panel.')
-        .addBooleanOption(option => option.setName('restore').setDescription('Administrator only • rebuild missing Uber Eats channels and reconnect logs'))
+        .setDescription('Post the GleeMart Direct Eats ticket panel.')
+        .addBooleanOption(option => option.setName('restore').setDescription('Administrator only • rebuild missing Direct Eats channels and reconnect logs'))
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
     category: 'ticket',
 
@@ -57,7 +57,7 @@ export default {
         if (!interaction.member?.permissions.has(PermissionFlagsBits.ManageChannels)) {
             return replyUserError(interaction, {
                 type: ErrorTypes.PERMISSION,
-                message: 'You need the Manage Channels permission to post the Uber Eats panel.',
+                message: 'You need the Manage Channels permission to post the Direct Eats panel.',
             });
         }
 
@@ -80,10 +80,10 @@ export default {
                 Object.assign(guildConfig, updates);
                 await setGuildConfig(client, interaction.guildId, guildConfig);
                 await refreshUberEatsInfo(client, interaction.guild);
-                restored = 'Uber Eats channels connected. Logs <#' + updates.ticketLogsChannelId +
+                restored = 'Direct Eats channels connected. Logs <#' + updates.ticketLogsChannelId +
                     '> • Group links <#' + updates.uberEatsGroupLinkLogChannelId + '>. ';
             } catch (error) {
-                console.error('Uber Eats restore failed', error.code ?? error.name);
+                console.error('Direct Eats restore failed', error.code ?? error.name);
                 return InteractionHelper.safeEditReply(interaction, {
                     content: 'Recovery stopped. ' + (error.recoveryHint || 'Check Manage Channels, Manage Roles and channel access, then retry.'),
                 });
@@ -106,30 +106,30 @@ export default {
             });
         }
 
-        const panelBody = PANEL_MESSAGE.replace(/^:svc_ubereats: \*\*50% OFF Uber Eats — Delivery Only\*\*\n/, '');
+        const panelBody = PANEL_MESSAGE.replace(/^:svc_ubereats: \*\*50% OFF Direct Eats — Delivery Only\*\*\n/, '');
         const panelMessage = resolveCustomEmojis(interaction.guild, interaction.client, panelBody);
 
         const uberEatsLogo = 'https://upload.wikimedia.org/wikipedia/commons/9/9c/Uber_Eats.png';
 
         const embed = new EmbedBuilder()
             .setAuthor({
-                name: 'GleeMart — Powered by Uber Eats',
+                name: 'GleeMart — Powered by Direct Eats',
                 iconURL: uberEatsLogo,
             })
             .setTitle(resolveCustomEmojis(
                 interaction.guild,
                 interaction.client,
-                ':svc_ubereats: **50% OFF Uber Eats — Delivery Only**',
+                ':svc_ubereats: **50% OFF Direct Eats — Delivery Only**',
             ))
             .setDescription(panelMessage)
             .setThumbnail(uberEatsLogo)
             .setColor('#00D084')
-            .setFooter({ text: 'GleeMart • Uber Eats Delivery' });
+            .setFooter({ text: 'GleeMart • Direct Eats Delivery' });
 
         const buttonRow = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
                 .setCustomId('create_ticket')
-                .setLabel(guildConfig.ticketButtonLabel || 'Create Ticket')
+                .setLabel((guildConfig.ticketButtonLabel || 'Create Ticket').replace(/uber eats/gi, 'Direct Eats'))
                 .setStyle(ButtonStyle.Success)
                 .setEmoji('📩'),
         );
@@ -142,7 +142,7 @@ export default {
             const recentPanels = await panelChannel.messages.fetch({ limit: 50 });
             existingPanel = recentPanels.find((message) =>
                 message.author?.id === client.user.id
-                && message.embeds?.[0]?.author?.name === 'GleeMart — Powered by Uber Eats'
+                && ['GleeMart — Powered by Direct Eats', 'GleeMart — Powered by Uber Eats'].includes(message.embeds?.[0]?.author?.name)
             );
         }
         const sentPanel = existingPanel
@@ -159,7 +159,8 @@ export default {
         }
 
         return InteractionHelper.safeEditReply(interaction, {
-            content: `✅ ${restored}Uber Eats panel refreshed in ${panelChannel} without duplicating existing tickets.`,
+            content: `✅ ${restored}Direct Eats panel refreshed in ${panelChannel} without duplicating existing tickets.`,
         });
     },
 };
+
