@@ -9,6 +9,7 @@ import cron from 'node-cron';
 import config from './config/application.js';
 import { installVouches } from './vouches.js';
 import { initializeDatabase, pgDb } from './utils/database.js';
+import { refreshDirectEatsPosts } from './services/gleemart/uberInfo.js';
 import { getGuildConfig } from './services/config/guildConfig.js';
 import { getServerCounters, saveServerCounters, updateCounter } from './services/serverstatsService.js';
 import { logger, startupLog, shutdownLog } from './utils/logger.js';
@@ -92,6 +93,15 @@ class TitanBot extends Client {
 
       initializeMusic(this);
       
+      this.once('clientReady', async () => {
+        const guild = this.guilds.cache.get('1281775484102774879');
+        if (!guild) return;
+        try {
+          await refreshDirectEatsPosts(this, guild, await getGuildConfig(this, guild.id));
+        } catch (error) {
+          logger.error('Direct Eats post update failed', error.message);
+        }
+      });
       this.once('ready', async () => {
         for (const guild of this.guilds.cache.values()) {
           try {
@@ -461,3 +471,4 @@ try {
 }
 
 export default TitanBot;
+
