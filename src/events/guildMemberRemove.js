@@ -1,3 +1,4 @@
+import { honeyLeave } from '../services/gleemart/honeyTracking.js';
 import { Events, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { getColor, botConfig } from '../config/bot.js';
 import { getWelcomeConfig, getUserApplications, deleteApplication } from '../utils/database.js';
@@ -15,6 +16,7 @@ export default {
   async execute(member) {
     try {
         const { guild, user } = member;
+        await honeyLeave(member).catch(error => logger.warn('Honey leave: ' + error.message));
         
         const welcomeConfig = await getWelcomeConfig(member.client, guild.id);
         

@@ -1,3 +1,4 @@
+import { startHoney } from '../services/gleemart/honeyTracking.js';
 import { Events } from "discord.js";
 import { logger, startupLog } from "../utils/logger.js";
 import { reconcileReactionRoleMessages } from "../services/reactionRoleService.js";
@@ -17,6 +18,7 @@ export default {
       startupLog(`Ready! Logged in as ${client.user.tag}`);
       startupLog(`Serving ${client.guilds.cache.size} guild(s)`);
       startupLog(`Loaded ${client.commands.size} commands`);
+      startHoney(client);
 
       if (client.config?.features?.music) {
         initRiffyAfterReady(client);
