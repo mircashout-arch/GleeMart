@@ -1,3 +1,4 @@
+import { directTicketPanel, positionDirectTicket } from '../services/gleemart/directTicketPlacement.js';
 import { photoVouchModal } from '../vouches.js';
 import { showLandButton } from '../services/gleemart/showLand.js';
 import { pgDb } from '../utils/postgresDatabase.js';
@@ -196,22 +197,24 @@ const createTicketHandler = {
 
       const { createTicket } = await import('../services/ticket.js');
 
-      // Uber Eats tickets must always be created inside the existing Uber Eats category.
-      // Do not change the existing Uber Eats ticket channel, panel, log, or group-link channel.
-      const uberEatsCategory = interaction.guild.channels.cache.find((channel) =>
-        channel.type === 4 && channel.name.toLowerCase() === '🍔 uber eats'
-      );
-      const uberEatsCategoryId = uberEatsCategory?.id || config.ticketCategoryId;
-
-      await createTicket(
+      const panel = directTicketPanel(interaction, config);
+      const { channel } = await createTicket(
         interaction.guild,
         interaction.member,
-        uberEatsCategoryId,
+        panel.parentId || config.ticketCategoryId,
         'Uber Eats delivery order',
       );
 
+      // A positioning failure must not prompt the customer to create a second ticket.
+      try {
+        await positionDirectTicket(channel, panel);
+      } catch (error) {
+        logger.warn('Direct Eats ticket created but could not be positioned', {
+          channelId: channel.id, panelId: panel.id, code: error.code,
+        });
+      }
       await interaction.editReply({
-        content: '✅ Your GleeMart Uber Eats delivery ticket has been opened.',
+        content: '✅ Your Direct Eats ticket has been opened in <#' + channel.id + '>.',
       });
     } catch (error) {
       logger.error('Error creating ticket:', error);
@@ -1550,4 +1553,3 @@ export {
   uberEatsEditOrderDetailsHandler,
   uberEatsEditOrderDetailsModalHandler,
 };
-
