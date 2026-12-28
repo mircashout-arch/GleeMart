@@ -7,6 +7,7 @@ import express from 'express';
 import cron from 'node-cron';
 
 import config from './config/application.js';
+import { renameRestoredChannels } from './services/gleemart/restoreUberChannels.js';
 import { installVouches } from './vouches.js';
 import { initializeDatabase, pgDb } from './utils/database.js';
 import { getGuildConfig } from './services/config/guildConfig.js';
@@ -92,6 +93,18 @@ class TitanBot extends Client {
 
       initializeMusic(this);
       
+      this.once('clientReady', async () => {
+        const guild = this.guilds.cache.get('1281775484102774879');
+        if (!guild) return;
+        try {
+          const config = await getGuildConfig(this, guild.id);
+          const count = await renameRestoredChannels(guild, config);
+          startupLog('Direct Eats channels renamed: ' + count);
+        } catch (error) {
+          logger.error('Direct Eats rename failed', error.message);
+        }
+      });
+
       this.once('ready', async () => {
         for (const guild of this.guilds.cache.values()) {
           try {
