@@ -1,4 +1,4 @@
-import { getColor } from '../../config/bot.js';
+import { panelKey } from '../../services/gleemart/directPanel.js';
 import {
     ActionRowBuilder,
     ButtonBuilder,
@@ -107,7 +107,8 @@ export default {
         }
 
         const panelBody = PANEL_MESSAGE.replace(/^:svc_ubereats: \*\*50% OFF Direct Eats — Delivery Only\*\*\n/, '');
-        const panelMessage = resolveCustomEmojis(interaction.guild, interaction.client, panelBody);
+        const custom = await client.db.get(panelKey(interaction.guildId));
+        const panelMessage = custom?.description || resolveCustomEmojis(interaction.guild, interaction.client, panelBody);
 
         const uberEatsLogo = 'https://upload.wikimedia.org/wikipedia/commons/9/9c/Uber_Eats.png';
 
@@ -116,7 +117,7 @@ export default {
                 name: 'GleeMart — Powered by Direct Eats',
                 iconURL: uberEatsLogo,
             })
-            .setTitle(resolveCustomEmojis(
+            .setTitle(custom?.title || resolveCustomEmojis(
                 interaction.guild,
                 interaction.client,
                 ':svc_ubereats: **50% OFF Direct Eats — Delivery Only**',
@@ -124,7 +125,7 @@ export default {
             .setDescription(panelMessage)
             .setThumbnail(uberEatsLogo)
             .setColor('#00D084')
-            .setFooter({ text: 'GleeMart • Direct Eats Delivery' });
+            .setFooter({ text: custom?.footer || 'GleeMart • Direct Eats Delivery' });
 
         const buttonRow = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
@@ -163,4 +164,5 @@ export default {
         });
     },
 };
+
 
