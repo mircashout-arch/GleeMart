@@ -30,7 +30,7 @@ export function buildUberEatsOrderPlacedButtons(trackingUrl) {
   return [
     new ActionRowBuilder().addComponents(
       new ButtonBuilder().setLabel('Track').setStyle(ButtonStyle.Link).setURL(trackingUrl).setEmoji('⚡️'),
-      new ButtonBuilder().setCustomId('ubereats_review').setLabel('Leave Review').setStyle(ButtonStyle.Primary).setEmoji('⭐'),
+      new ButtonBuilder().setCustomId('ubereats_review').setLabel('Vouch').setStyle(ButtonStyle.Primary).setEmoji('⭐'),
     ),
   ];
 }
@@ -40,7 +40,7 @@ export function buildUberEatsOrderPlacedEmbed(guild, customerTotal) {
     'Your Uber Eats order has been placed successfully.',
     '**Amount Paid:** $' + Number(customerTotal || 0).toFixed(2),
     '**Status:** Order placed — use **⚡️ Track** below to follow your order.',
-    'Thank you for ordering with GleeMart. Please leave a review using the button below.',
+    'Thank you for ordering with GleeMart. Tap ⭐ Vouch to submit a photo for staff review.',
   ].join('\n'));
 }
 
@@ -89,3 +89,4 @@ export function buildUberEatsReviewEmbed(guild, review, userId) {
     'Review: ' + review.trim(),
   ].join('\n'));
 }
+
