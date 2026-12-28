@@ -35,18 +35,11 @@ const lyftTotalModal = { name: 'lyft_total_modal', async execute(i, client) {
 
 
 const vouchSubmit = { name: 'vouch_submit', async execute(i, client) {
-  const state = await getState(client, i.guildId);
-  const t = state.lyftTickets[i.channelId];
-  if (!t || t.userId !== i.user.id) return i.reply({ content: 'Not your ticket.', flags: MessageFlags.Ephemeral });
-  const rating = i.fields.getTextInputValue('rating').trim();
-  const review = i.fields.getTextInputValue('review').trim();
-  const r = await submitVouch(client, i.guild, i.channelId, i.user.id, rating, review);
-  if (r.kind === 'bad_rating') return i.reply({ content: 'Rating must be a whole number from 1 to 5.', flags: MessageFlags.Ephemeral });
-  if (r.kind === 'bad_review') return i.reply({ content: 'Please enter a vouch before submitting.', flags: MessageFlags.Ephemeral });
-  if (r.kind === 'missing_channel') return i.reply({ content: 'The vouches channel is unavailable. Please contact staff.', flags: MessageFlags.Ephemeral });
-  if (r.kind === 'already') return i.reply({ content: 'You already submitted a vouch for this order.', flags: MessageFlags.Ephemeral });
-  if (r.kind !== 'submitted') return i.reply({ content: 'This is not a valid completed Lyft ticket.', flags: MessageFlags.Ephemeral });
-  await i.reply({ content: '⭐ Vouch posted in **⭐・vouches**. If you have proof, upload the image in this ticket now and the bot will automatically post it in **📸・proof**.', components: [proofButtons()] });
+  await i.deferReply({flags:MessageFlags.Ephemeral});
+  const error = await submitVouch(client, i);
+  if (error) return i.editReply(error);
+  await i.editReply({ content: '⭐ Vouch submitted for staff review. We’ll DM you the decision. Optional ride proof sent separately in this ticket posts automatically in 📸・proof.', components: [proofButtons()] });
 } };
 
 export default [lyftAddr, lyftTotalModal, vouchSubmit];
+
