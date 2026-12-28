@@ -1,5 +1,6 @@
+import { photoVouchModal } from '../../vouches.js';
 import { showLandButton } from './showLand.js';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
 import { getState, updateState } from './state.js';
 import { getGmChannel, gmLog } from './common.js';
 import { recordCompletedOrder } from './staffLeaderboard.js';
@@ -14,84 +15,37 @@ export function completionMessage(trackingLink) {
       new EmbedBuilder()
         .setColor('#57F287')
         .setTitle('✅ Order Complete')
-        .setDescription('Your Lyft ride has been booked. Thank you for ordering with GleeMart!\n\nPlease leave a quick vouch below. Use **Show Land** to share a ride arrival photo in vouches. If you have proof, upload the image in this ticket after submitting your vouch and GleeMart will automatically post it in **📸・proof**.')
+        .setDescription('Your Lyft ride has been booked. Thank you for ordering with GleeMart!\n\nTap ⭐ Vouch to submit a photo for staff review. Use **Show Land** to share a ride arrival photo in vouches. If you have proof, upload the image in this ticket after submitting your vouch and GleeMart will automatically post it in **📸・proof**.')
     ],
     components: [row(
       new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Track').setURL(trackingLink),
-      btn('vouch_request', '⭐ Leave Review', ButtonStyle.Success),
+      btn('vouch_request', 'Vouch', ButtonStyle.Success).setEmoji('⭐'),
       showLandButton('lyft'),
     )]
   };
 }
 
 export function vouchModal() {
-  return new ModalBuilder()
-    .setCustomId('vouch_submit')
-    .setTitle('Leave a Vouch')
-    .addComponents(
-      row(new TextInputBuilder()
-        .setCustomId('rating')
-        .setLabel('Rating (1-5)')
-        .setStyle(TextInputStyle.Short)
-        .setMinLength(1)
-        .setMaxLength(1)
-        .setRequired(true)),
-      row(new TextInputBuilder()
-        .setCustomId('review')
-        .setLabel('Your vouch')
-        .setStyle(TextInputStyle.Paragraph)
-        .setMaxLength(1000)
-        .setRequired(true)),
-    );
+  return photoVouchModal('vouch_submit', 'Lyft');
 }
 
 export function proofButtons() {
   return row(btn('vouch_skip_proof', 'Skip Proof', ButtonStyle.Secondary));
 }
 
-export async function submitVouch(client, guild, channelId, userId, rating, review) {
-  const state = await getState(client, guild.id);
-  const ticket = state.lyftTickets[channelId];
-  if (!ticket || ticket.userId !== userId) return { kind: 'invalid' };
-  if (ticket.status !== 'awaiting_vouch' || ticket.vouchSubmittedAt) return { kind: 'already' };
-
-  const ratingNumber = Number(rating);
-  if (!Number.isInteger(ratingNumber) || ratingNumber < 1 || ratingNumber > 5) return { kind: 'bad_rating' };
-  if (!review.trim()) return { kind: 'bad_review' };
-
-  const channel = await getGmChannel(client, guild, 'vouches');
-  if (!channel?.isTextBased()) return { kind: 'missing_channel' };
-
-  const posted = await channel.send({
-    embeds: [
-      new EmbedBuilder()
-        .setColor('#FEE75C')
-        .setTitle('⭐ New GleeMart Vouch')
-        .setDescription(review.trim())
-        .addFields(
-          { name: 'Rating', value: '⭐'.repeat(ratingNumber), inline: true },
-          { name: 'Customer', value: '<@' + userId + '>', inline: true },
-          { name: 'Service', value: 'Lyft', inline: true },
-        )
-        .setFooter({ text: 'GleeMart' })
-    ]
-  });
-
-  await updateState(client, guild.id, (s) => {
-    const t = s.lyftTickets[channelId];
+export async function submitVouch(client, i) {
+  const state = await getState(client, i.guildId);
+  const ticket = state.lyftTickets[i.channelId];
+  if (!ticket || ticket.userId !== i.user.id || ticket.status !== 'awaiting_vouch' || ticket.vouchSubmittedAt)
+    return 'This ride is not eligible for another vouch.';
+  if (!client.submitTicketVouch) return 'Vouch review is unavailable. Please contact staff.';
+  const error = await client.submitTicketVouch(i, 'Lyft');
+  if (error) return error;
+  await updateState(client, i.guildId, (s) => {
+    const t = s.lyftTickets[i.channelId];
     t.vouchSubmittedAt = new Date().toISOString();
-    t.vouchMessageId = posted.id;
-    t.vouchRating = ratingNumber;
-    t.vouchReview = review.trim();
     t.status = 'awaiting_proof';
   });
-
-  await gmLog(client, guild, 'lyftLogs', {
-    content: 'Vouch submitted in <#' + channelId + '> by <@' + userId + '> (' + ratingNumber + '/5)',
-    allowedMentions: { parse: [] },
-  });
-
-  return { kind: 'submitted' };
 }
 
 export async function skipProof(client, guild, channelId, userId) {
@@ -155,3 +109,4 @@ export async function handleProofMessage(message, client) {
   }
   return true;
 }
+
