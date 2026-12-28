@@ -1,7 +1,7 @@
 let nextChannelId = 100;
 import assert from 'node:assert/strict';
 import { Collection, PermissionFlagsBits as P } from 'discord.js';
-import { restoreUberChannels } from '../src/services/gleemart/restoreUberChannels.js';
+import { restoreUberChannels, renameRestoredChannels } from '../src/services/gleemart/restoreUberChannels.js';
 const roles = new Collection();
 for (const [id, name, position] of [
   ['1576393151680225290', 'Custy', 1],
@@ -52,3 +52,17 @@ assert.equal(fixed.ticketLogsChannelId, config.ticketLogsChannelId);
 roles.delete('2');
 await assert.rejects(restoreUberChannels(guild, config), /Staff/);
 console.log('Recovery checks passed');
+
+guild.id='1281775484102774879';
+const originals = ['🍔 UBER EATS','ℹ️・uber-eats-info','🎫・uber-eats-ticket','ubereats-logs','ubereats-group-links','ubereats-transcripts'];
+channels.clear();
+for(const [index,name] of originals.entries()){
+  const id=String(index);
+  channels.set(id,{id,name,parentId:'0',type:index===0?4:0,async setName(value){this.name=value}});
+}
+channels.set('outside',{id:'outside',type:0,parentId:'99',name:'ubereats-logs'});
+assert.equal(await renameRestoredChannels(guild,{}),6);
+assert.equal(channels.get('outside').name,'ubereats-logs');
+assert.equal(channels.get('4').name,'direct-eats-group-links');
+assert.equal(await renameRestoredChannels(guild,{}),0);
+console.log('Rename checks passed');
