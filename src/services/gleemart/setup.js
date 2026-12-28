@@ -1,4 +1,4 @@
-import { publishUberInfo } from './uberInfo.js';
+import { publishUberInfo, findUberInfo } from './uberInfo.js';
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { LAYOUT, STATUS } from './config.js';
 import { getRole, protectedIds } from './common.js';
@@ -325,9 +325,8 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
   });
 
   if (uberTicket) {
-    let uberInfo = guild.channels.cache.find((ch) =>
-      ch.type === ChannelType.GuildText && compact(ch.name) === compact('uber eats info')
-    );
+    let uberInfo = await findUberInfo(client, guild);
+    if (uberInfo === 'ambiguous') throw new Error('Choose the info channel with /edituberinfo channel first.');
 
     if (!uberInfo) {
       uberInfo = await guild.channels.create({
@@ -349,7 +348,7 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
 
       report.created.push('ℹ️・uber eats info');
     } else {
-      if (uberInfo.parentId !== uberTicket.parentId && uberTicket.parentId) {
+      if (compact(uberInfo.name) === 'ubereatsinfo' && uberInfo.parentId !== uberTicket.parentId && uberTicket.parentId) {
         await uberInfo.setParent(uberTicket.parentId, {
           lockPermissions: false,
           reason: 'GleeMart Uber Eats info channel placement',
@@ -359,7 +358,7 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
     }
 
     await publishUberInfo(client, uberInfo);
-    if (uberInfo.parentId === uberTicket.parentId) {
+    if (compact(uberInfo.name) === 'ubereatsinfo' && uberInfo.parentId === uberTicket.parentId) {
       await uberInfo.setPosition(uberTicket.position);
     }
   } else {
@@ -483,11 +482,10 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
  * Unlike setupLayout, this never changes channel permissions, parents or tickets.
  */
 export async function refreshUberEatsInfo(client, guild) {
-  await guild.channels.fetch();
-  const channel = guild.channels.cache.find((ch) =>
-    ch.type === ChannelType.GuildText && compact(ch.name) === compact('uber eats info')
-  );
+  const channel = await findUberInfo(client, guild);
+  if (channel === 'ambiguous') return { status: 'ambiguous' };
   if (!channel?.isTextBased()) return { status: 'missing' };
   return publishUberInfo(client, channel);
 }
+
 

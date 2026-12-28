@@ -1,3 +1,4 @@
+import { ChannelType } from 'discord.js';
 const defaultBody = [
   '**50% OFF Uber Eats — Delivery Only**',
   '',
@@ -41,4 +42,22 @@ export async function publishUberInfo(client, channel, edit) {
     : await channel.send(payload);
   await client.db.set(id, { body, channelId: channel.id, messageId: sent.id });
   return { status: message ? 'updated' : 'posted', channelId: channel.id };
+}
+
+export async function findUberInfo(client, guild, selected) {
+  const channels = await guild.channels.fetch();
+  const valid = (c) =>
+    [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(c?.type);
+  if (selected)
+    return valid(channels.get(selected)) ? channels.get(selected) : null;
+  const saved = await client.db.get(key(guild.id));
+  const previous = channels.get(saved?.channelId);
+  if (valid(previous)) return previous;
+  const matches = channels.filter(
+    (c) =>
+      valid(c) &&
+      c.name.toLowerCase().replace(/[^a-z0-9]/g, '') === 'ubereatsinfo',
+  );
+  if (matches.size > 1) return 'ambiguous';
+  return matches.first();
 }
