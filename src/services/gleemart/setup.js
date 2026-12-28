@@ -1,3 +1,4 @@
+import { publishUberInfo } from './uberInfo.js';
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { LAYOUT, STATUS } from './config.js';
 import { getRole, protectedIds } from './common.js';
@@ -346,27 +347,6 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
         reason: 'GleeMart Uber Eats info channel',
       });
 
-      await uberInfo.send({
-        embeds: [{
-          color: 0x00D084,
-          title: '🍔 Uber Eats',
-          description: [
-            '**50% OFF Uber Eats — Delivery Only**',
-            '',
-            '💰 **Minimum Order:** $30',
-            '🚚 **Delivery Only**',
-            '♾️ **Maximum:** No maximum',
-            '💎 **VIP:** 50% OFF + separate merchant-funded reward up to $40 per eligible completed paid transaction',
-            '🚀 **Boosters:** 60% OFF',
-            '',
-            '**Accepted Payments**',
-            'Chime • Zelle • Crypto',
-            '',
-            'Open the Uber Eats ticket to place your order.',
-          ].join('\\n'),
-        }],
-      });
-
       report.created.push('ℹ️・uber eats info');
     } else {
       if (uberInfo.parentId !== uberTicket.parentId && uberTicket.parentId) {
@@ -375,35 +355,10 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
           reason: 'GleeMart Uber Eats info channel placement',
         });
       }
-      const infoMessages = await uberInfo.messages.fetch({ limit: 50 });
-      const existingInfo = infoMessages.find((message) =>
-        message.author?.id === client.user.id && message.embeds?.[0]?.title === '🍔 Uber Eats'
-      );
-      const updatedInfoPayload = {
-        embeds: [{
-          color: 0x00D084,
-          title: '🍔 Uber Eats',
-          description: [
-            '**50% OFF Uber Eats — Delivery Only**',
-            '',
-            '💰 **Minimum Order:** $30',
-            '🚚 **Delivery Only**',
-            '♾️ **Maximum:** No maximum',
-            '💎 **VIP:** 50% OFF + separate merchant-funded reward up to $40 per eligible completed paid transaction',
-            '🚀 **Boosters:** 60% OFF',
-            '',
-            '**Accepted Payments**',
-            'Chime • Zelle • Crypto',
-            '',
-            'Open the Uber Eats ticket to place your order.',
-          ].join('\\n'),
-        }],
-      };
-      if (existingInfo) await existingInfo.edit(updatedInfoPayload);
-      else await uberInfo.send(updatedInfoPayload);
       report.reused.push('ℹ️・uber eats info (discount text refreshed)');
     }
 
+    await publishUberInfo(client, uberInfo);
     if (uberInfo.parentId === uberTicket.parentId) {
       await uberInfo.setPosition(uberTicket.position);
     }
@@ -533,31 +488,6 @@ export async function refreshUberEatsInfo(client, guild) {
     ch.type === ChannelType.GuildText && compact(ch.name) === compact('uber eats info')
   );
   if (!channel?.isTextBased()) return { status: 'missing' };
-  const payload = {
-    embeds: [{
-      color: 0x00D084,
-      title: '🍔 Uber Eats',
-      description: [
-        '**50% OFF Uber Eats — Delivery Only**',
-        '',
-        '💰 **Minimum Order:** $30',
-        '🚚 **Delivery Only**',
-        '♾️ **Maximum:** No maximum',
-        '💎 **VIP:** 50% OFF + separate authorized merchant-funded reward up to $40 per eligible completed paid transaction',
-        '🚀 **Boosters:** 60% OFF',
-        '',
-        '**Accepted Payments**',
-        'Chime • Zelle • Crypto',
-        '',
-        'Open the Uber Eats ticket to place your order.',
-      ].join('\n'),
-    }],
-  };
-  const recent = await channel.messages.fetch({ limit: 50 });
-  const existing = recent.find((message) =>
-    message.author?.id === client.user.id && message.embeds?.[0]?.title === '🍔 Uber Eats'
-  );
-  if (existing) await existing.edit(payload);
-  else await channel.send(payload);
-  return { status: existing ? 'updated' : 'posted', channelId: channel.id };
+  return publishUberInfo(client, channel);
 }
+
