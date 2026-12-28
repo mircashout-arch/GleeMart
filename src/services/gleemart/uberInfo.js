@@ -56,7 +56,7 @@ export async function findUberInfo(client, guild, selected) {
   const matches = channels.filter(
     (c) =>
       valid(c) &&
-      c.name.toLowerCase().replace(/[^a-z0-9]/g, '') === 'ubereatsinfo',
+      ['directeatsinfo', 'ubereatsinfo'].includes(c.name.toLowerCase().replace(/[^a-z0-9]/g, '')),
   );
   if (matches.size > 1) return 'ambiguous';
   return matches.first();
