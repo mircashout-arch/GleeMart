@@ -318,7 +318,7 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
   const uberTicket = guild.channels.cache.find((ch) => {
     const name = norm(ch.name);
     return ch.type === ChannelType.GuildText
-      && name.includes('uber')
+      && (name.includes('uber') || name.includes('direct'))
       && name.includes('eats')
       && !name.includes('log')
       && !name.includes('group');
@@ -330,7 +330,7 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
 
     if (!uberInfo) {
       uberInfo = await guild.channels.create({
-        name: 'ℹ️・uber eats info',
+        name: 'ℹ️・direct-eats-info',
         type: ChannelType.GuildText,
         parent: uberTicket.parentId || undefined,
         permissionOverwrites: [{
@@ -346,47 +346,47 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
         reason: 'GleeMart Uber Eats info channel',
       });
 
-      report.created.push('ℹ️・uber eats info');
+      report.created.push('ℹ️・direct-eats-info');
     } else {
-      if (compact(uberInfo.name) === 'ubereatsinfo' && uberInfo.parentId !== uberTicket.parentId && uberTicket.parentId) {
+      if (['ubereatsinfo','directeatsinfo'].includes(compact(uberInfo.name)) && uberInfo.parentId !== uberTicket.parentId && uberTicket.parentId) {
         await uberInfo.setParent(uberTicket.parentId, {
           lockPermissions: false,
           reason: 'GleeMart Uber Eats info channel placement',
         });
       }
-      report.reused.push('ℹ️・uber eats info (discount text refreshed)');
+      report.reused.push('ℹ️・direct-eats-info (discount text refreshed)');
     }
 
     await publishUberInfo(client, uberInfo);
-    if (compact(uberInfo.name) === 'ubereatsinfo' && uberInfo.parentId === uberTicket.parentId) {
+    if (['ubereatsinfo','directeatsinfo'].includes(compact(uberInfo.name)) && uberInfo.parentId === uberTicket.parentId) {
       await uberInfo.setPosition(uberTicket.position);
     }
   } else {
-    report.skipped.push('ℹ️・uber eats info (existing Uber Eats ticket channel was not found)');
+    report.skipped.push('ℹ️・direct-eats-info (existing Uber Eats ticket channel was not found)');
   }
 
   // Create/reuse the Uber Eats transcript channel inside the existing Uber Eats category.
   // This is separate from the existing global GleeMart transcript channel so Uber Eats
   // tickets can keep their transcripts inside the Uber Eats category.
   const uberCategory = guild.channels.cache.find((ch) =>
-    ch.type === ChannelType.GuildCategory && compact(ch.name) === compact('🍔 UBER EATS')
+    ch.type === ChannelType.GuildCategory && ['ubereats','directeats'].includes(compact(ch.name))
   );
 
   if (uberCategory) {
     let uberTranscripts = guild.channels.cache.find((ch) =>
-      ch.type === ChannelType.GuildText && compact(ch.name) === compact('📜・uber eats transcripts')
+      ch.type === ChannelType.GuildText && ['ubereatstranscripts','directeatstranscripts'].includes(compact(ch.name))
     );
 
     if (!uberTranscripts) {
       uberTranscripts = await guild.channels.create({
-        name: '📜・uber eats transcripts',
+        name: '📜・direct-eats-transcripts',
         type: ChannelType.GuildText,
         parent: uberCategory.id,
         permissionOverwrites: staffOverwrites,
         reason: 'GleeMart Uber Eats transcript channel',
       });
 
-      report.created.push('📜・uber eats transcripts');
+      report.created.push('📜・direct-eats-transcripts');
     } else {
       if (uberTranscripts.parentId !== uberCategory.id) {
         await uberTranscripts.setParent(uberCategory.id, {
@@ -395,10 +395,10 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
         });
       }
       await uberTranscripts.permissionOverwrites.set(staffOverwrites);
-      report.reused.push('📜・uber eats transcripts');
+      report.reused.push('📜・direct-eats-transcripts');
     }
   } else {
-    report.skipped.push('📜・uber eats transcripts (Uber Eats category was not found)');
+    report.skipped.push('📜・direct-eats-transcripts (Uber Eats category was not found)');
   }
 
   // Restrict the existing Uber Eats group-links channel by Staff role hierarchy.
@@ -407,7 +407,7 @@ export async function setupLayout(client, guild, { staffRole } = {}) {
   const uberEatsGroupLink = guild.channels.cache.find((ch) => {
     const name = norm(ch.name);
     return ch.type === ChannelType.GuildText
-      && name.includes('uber')
+      && (name.includes('uber') || name.includes('direct'))
       && name.includes('eats')
       && name.includes('group')
       && !name.includes('log');
