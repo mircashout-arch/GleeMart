@@ -1,4 +1,31 @@
-import { PermissionFlagsBits as P, ChannelType, Events } from 'discord.js';
+import {
+  FileUploadBuilder,
+  LabelBuilder,
+  ModalBuilder,
+  PermissionFlagsBits as P,
+  ChannelType,
+  Events,
+} from 'discord.js';
+
+export function photoVouchModal(id, service) {
+  return new ModalBuilder()
+    .setCustomId(id)
+    .setTitle('⭐ ' + service + ' Vouch')
+    .addLabelComponents(
+      new LabelBuilder()
+        .setLabel('Upload your vouch photo')
+        .setDescription(
+          'Approved photos are public. Hide addresses and personal information.',
+        )
+        .setFileUploadComponent(
+          new FileUploadBuilder()
+            .setCustomId('photo')
+            .setRequired(true)
+            .setMinValues(1)
+            .setMaxValues(1),
+        ),
+    );
+}
 
 const guildId = '1281775484102774879';
 const channelId = '1576785000966258728';
@@ -93,15 +120,34 @@ export async function installVouches(
       m.webhookId
     )
       return;
+    return queuePhoto(m);
+  }
+
+  client.submitTicketVouch = async (i, service) => {
+    if (!log || i.guildId !== guildId)
+      return 'Vouch review is unavailable. Please contact staff.';
+    const attachments = i.fields.getUploadedFiles('photo', false);
+    if (!attachments?.size) return 'Reopen ⭐ Vouch and select a photo.';
+    return queuePhoto({
+      id: i.channelId,
+      author: i.user,
+      guild: i.guild,
+      attachments,
+      service,
+    });
+  };
+
+  async function queuePhoto(m) {
     const photo = m.attachments.find((a) =>
       /^image\/(png|jpeg|webp|gif)$/i.test(a.contentType),
     );
-    if (!photo) return;
+    if (!photo) return 'Please upload a PNG, JPEG, WebP or GIF image.';
     const inserted = await db.query(
       'INSERT INTO reviewed_vouches(id,member_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id',
       [m.id, m.author.id],
     );
-    if (!inserted.rows.length) return;
+    if (!inserted.rows.length)
+      return 'A vouch was already submitted for this order.';
     const name = 'vouch.' + photo.contentType.split('/')[1];
     let review;
     try {
@@ -110,7 +156,11 @@ export async function installVouches(
         embeds: [
           {
             title: '⏳ Pending vouch',
-            description: '<@' + m.author.id + '>',
+            description:
+              '<@' +
+              m.author.id +
+              '>' +
+              (m.service ? ' • ' + m.service + ' <#' + m.id + '>' : ''),
             color: 0xfaa61a,
             image: { url: 'attachment://' + name },
             footer: { text: m.id },
@@ -136,14 +186,16 @@ export async function installVouches(
           },
         ],
       });
-      await m.delete();
+      if (!m.service) await m.delete();
     } catch (e) {
       await db.query('DELETE FROM reviewed_vouches WHERE id=$1', [m.id]);
       if (review) await review.delete().catch(report);
       await notify(
         m.author,
         'Vouch submission failed',
-        'Please contact staff. Your original may still be visible.',
+        m.service
+          ? 'Please try again or contact staff.'
+          : 'Please contact staff. Your original may still be visible.',
         0xed4245,
       );
       throw e;

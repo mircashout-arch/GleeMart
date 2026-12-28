@@ -1,3 +1,4 @@
+import { photoVouchModal } from '../vouches.js';
 import { showLandButton } from '../services/gleemart/showLand.js';
 import { pgDb } from '../utils/postgresDatabase.js';
 import { recordPlacedUber } from '../services/gleemart/commissions.js';
@@ -43,7 +44,6 @@ import {
   buildUberEatsOrderPlacedEmbed,
   buildUberEatsPlacingOrderEmbed,
   buildUberEatsProofEmbed,
-  buildUberEatsReviewEmbed,
 } from '../utils/uberEatsFlowExtras.js';
 
 function escapeHtml(text) {
@@ -953,10 +953,8 @@ const uberEatsReviewHandler = {
       const context = await assertUberEatsCustomer(interaction, client, 'leave a review');
       const flow = context.ticketData.uberEatsFlow || {};
       if (flow.stage !== 'order_placed') return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The review button is available after the order is placed.' });
-      const modal = new ModalBuilder().setCustomId('ubereats_review_modal').setTitle('Leave an Uber Eats Review');
-      const reviewInput = new TextInputBuilder().setCustomId('review').setLabel('Your review').setStyle(TextInputStyle.Paragraph).setPlaceholder('Tell us how your GleeMart Uber Eats order went...').setRequired(true).setMaxLength(1000);
-      modal.addComponents(new ActionRowBuilder().addComponents(reviewInput));
-      await interaction.showModal(modal);
+      if (flow.reviewSubmittedAt) return interaction.reply({content:'You already submitted a vouch for this order.',flags:MessageFlags.Ephemeral});
+      await interaction.showModal(photoVouchModal('ubereats_review_modal', 'Direct Eats'));
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'button', customId: interaction.customId, handler: 'ubereats_review' });
     }
@@ -977,12 +975,12 @@ const uberEatsOrderPlacedModalHandler = {
       try { parsed = new URL(trackingLink); } catch { parsed = null; }
       if (!parsed || !/^https?:$/i.test(parsed.protocol)) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please enter a valid tracking/order link.' });
       const updatedFlow = { ...flow, stage: 'order_placed', orderPlacedAt: new Date().toISOString(), orderPlacedBy: interaction.user.id, trackingLink: parsed.href };
-      const fallback = { content: 'Your Uber Eats order has been placed.\nAmount paid: $' + Number(flow.customerTotal || 0).toFixed(2) + '\nTrack your order: <' + parsed.href + '>', allowedMentions: { parse: [] }, components: [{ type: 1, components: [{ type: 2, style: 1, custom_id: 'ubereats_review', label: 'Leave Review' }, showLandButton('uber')] }] };
+      const fallback = { content: 'Your Uber Eats order has been placed.\nAmount paid: $' + Number(flow.customerTotal || 0).toFixed(2) + '\nTrack your order: <' + parsed.href + '>', allowedMentions: { parse: [] }, components: [{ type: 1, components: [{ type: 2, style: 1, custom_id: 'ubereats_review', label: 'Vouch', emoji: { name: '⭐' } }, showLandButton('uber')] }] };
       if (fallback.content.length > 2000) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please use a shorter tracking link.' });
       let posted;
       try {
         if (parsed.href.length > 512) posted = await interaction.channel.send(fallback);
-        else posted = await interaction.channel.send({ content: '<@' + context.ticketData.userId + '>', allowedMentions: { users: [context.ticketData.userId] }, embeds: [buildUberEatsOrderPlacedEmbed(interaction.guild, flow.customerTotal)], components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Track', url: parsed.href }, { type: 2, style: 1, custom_id: 'ubereats_review', label: 'Leave Review' }, showLandButton('uber')] }] });
+        else posted = await interaction.channel.send({ content: '<@' + context.ticketData.userId + '>', allowedMentions: { users: [context.ticketData.userId] }, embeds: [buildUberEatsOrderPlacedEmbed(interaction.guild, flow.customerTotal)], components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Track', url: parsed.href }, { type: 2, style: 1, custom_id: 'ubereats_review', label: 'Vouch', emoji: { name: '⭐' } }, showLandButton('uber')] }] });
       } catch (error) {
         if (Number(error.code) !== 50035 || parsed.href.length > 512) throw error;
         posted = await interaction.channel.send(fallback);
@@ -1032,13 +1030,11 @@ const uberEatsReviewModalHandler = {
       const flow = context.ticketData.uberEatsFlow || {};
       if (flow.stage !== 'order_placed') return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'The review form is only available after the order is placed.' });
       if (flow.reviewSubmittedAt) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'You already submitted a review for this order.' });
-      const review = interaction.fields.getTextInputValue('review').trim();
-      if (!review) return await replyUserError(interaction, { type: ErrorTypes.VALIDATION, message: 'Please write a review before submitting.' });
-      const vouchesChannel = await getGmChannel(client, interaction.guild, 'vouches');
-      if (!vouchesChannel?.isTextBased()) return await replyUserError(interaction, { type: ErrorTypes.CONFIGURATION, message: 'The review channel is unavailable. Please contact staff.' });
-      await vouchesChannel.send({ embeds: [buildUberEatsReviewEmbed(interaction.guild, review, interaction.user.id)] });
-      await saveTicketData(interaction.guildId, interaction.channelId, { ...context.ticketData, uberEatsFlow: { ...flow, reviewSubmittedAt: new Date().toISOString(), reviewText: review } });
-      await interaction.editReply({ content: '⭐ Your review has been submitted. Thank you for ordering with GleeMart!' });
+      if (!client.submitTicketVouch) return interaction.editReply('Vouch review is unavailable. Please contact staff.');
+      const error = await client.submitTicketVouch(interaction, 'Direct Eats');
+      if (error) return interaction.editReply(error);
+      await saveTicketData(interaction.guildId, interaction.channelId, { ...context.ticketData, uberEatsFlow: { ...flow, reviewSubmittedAt: new Date().toISOString() } });
+      await interaction.editReply('⭐ Vouch submitted for staff review. We’ll DM you the decision.');
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'modal', customId: 'ubereats_review_modal', handler: 'ubereats_review' });
     }
@@ -1554,3 +1550,4 @@ export {
   uberEatsEditOrderDetailsHandler,
   uberEatsEditOrderDetailsModalHandler,
 };
+
