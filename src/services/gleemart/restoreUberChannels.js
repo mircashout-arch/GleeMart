@@ -73,16 +73,16 @@ export async function restoreUberChannels(guild, config) {
         stop('Configured channel type mismatch for ' + name);
       if (saved) return saved;
       const matches = channels.filter(
-        (c) => c?.type === type && key(c.name) === key(name),
+        (c) => c?.type === type && key(c.name).replace(/^ubereats/, 'directeats') === key(name),
       );
       if (matches.size > 1)
         stop('Multiple channels match ' + name + '. Check duplicates first.');
       return matches.first();
     }
     const category =
-      find('🍔 UBER EATS', T.GuildCategory) ||
+      find('🍔 DIRECT EATS', T.GuildCategory) ||
       (await guild.channels.create({
-        name: '🍔 UBER EATS',
+        name: '🍔 DIRECT EATS',
         type: T.GuildCategory,
         permissionOverwrites: customer,
       }));
@@ -118,12 +118,12 @@ export async function restoreUberChannels(guild, config) {
         });
       updates[field] = channel.id;
     }
-    await ensure('uberEatsInfoChannelId', 'ℹ️・uber-eats-info', customer);
-    await ensure('ticketPanelChannelId', '🎫・uber-eats-ticket', customer);
-    await ensure('ticketLogsChannelId', 'ubereats-logs', privateRules, true);
+    await ensure('uberEatsInfoChannelId', 'ℹ️・direct-eats-info', customer);
+    await ensure('ticketPanelChannelId', '🎫・direct-eats-ticket', customer);
+    await ensure('ticketLogsChannelId', 'direct-eats-logs', privateRules, true);
     await ensure(
       'uberEatsGroupLinkLogChannelId',
-      'ubereats-group-links',
+      'direct-eats-group-links',
       groups,
       true,
     );
@@ -133,7 +133,7 @@ export async function restoreUberChannels(guild, config) {
     )
       await ensure(
         'ticketTranscriptChannelId',
-        'ubereats-transcripts',
+        'direct-eats-transcripts',
         privateRules,
         true,
       );
@@ -143,4 +143,35 @@ export async function restoreUberChannels(guild, config) {
   } finally {
     running.delete(guild.id);
   }
+}
+
+export async function renameRestoredChannels(guild, config) {
+  if (guild.id !== '1281775484102774879') return;
+  const channels = await guild.channels.fetch();
+  const categories = channels.filter(c => c?.type === T.GuildCategory &&
+    ['ubereats','directeats'].includes(key(c.name)));
+  const category = categories.get(config.ticketCategoryId) ||
+    (categories.size === 1 ? categories.first() : null);
+  const fields = {
+    info: 'uberEatsInfoChannelId',
+    ticket: 'ticketPanelChannelId',
+    logs: 'ticketLogsChannelId',
+    grouplinks: 'uberEatsGroupLinkLogChannelId',
+    transcripts: 'ticketTranscriptChannelId',
+  };
+  const targets = [];
+  if (category && key(category.name)==='ubereats') targets.push([category,'🍔 DIRECT EATS']);
+  for (const c of channels.values()) {
+    if (c?.type !== T.GuildText) continue;
+    const match = /^ubereats(info|ticket|logs|grouplinks|transcripts)$/.exec(key(c.name));
+    if (!match) continue;
+    const suffix = match[1];
+    if (!(category && c.parentId === category.id) && config[fields[suffix]] !== c.id) continue;
+    const prefix = c.name.match(/^[^a-z0-9]*/i)[0];
+    targets.push([c, prefix+'direct-eats-'+(suffix==='grouplinks'?'group-links':suffix)]);
+  }
+  for (const [channel,name] of targets) {
+    await channel.setName(name,'Rename restored GleeMart setup channels to Direct Eats');
+  }
+  return targets.length;
 }
