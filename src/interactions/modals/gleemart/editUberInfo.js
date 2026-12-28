@@ -1,10 +1,13 @@
-import { ChannelType, MessageFlags, PermissionFlagsBits } from 'discord.js';
-import { publishUberInfo } from '../../../services/gleemart/uberInfo.js';
+import { MessageFlags, PermissionFlagsBits } from 'discord.js';
+import {
+  publishUberInfo,
+  findUberInfo,
+} from '../../../services/gleemart/uberInfo.js';
 
 export default [
   {
     name: 'edit_uber_info',
-    async execute(i, client, [owner]) {
+    async execute(i, client, [owner, selected]) {
       await i.deferReply({ flags: MessageFlags.Ephemeral });
       if (
         !i.inGuild() ||
@@ -17,17 +20,12 @@ export default [
       const body = i.fields.getTextInputValue('body').trim();
       if (!body || body.length > 4000)
         return i.editReply('Enter 1–4000 characters.');
-      const channels = await i.guild.channels.fetch();
-      const matches = channels.filter(
-        (c) =>
-          c?.type === ChannelType.GuildText &&
-          c.name.toLowerCase().replace(/[^a-z0-9]/g, '') === 'ubereatsinfo',
-      );
-      if (matches.size !== 1)
+      const channel = await findUberInfo(client, i.guild, selected);
+      if (!channel || channel === 'ambiguous')
         return i.editReply(
-          'Expected one Uber Eats info channel. Check for a missing or duplicate channel.',
+          'Run /edituberinfo and choose the destination using the channel option.',
         );
-      const result = await publishUberInfo(client, matches.first(), body);
+      const result = await publishUberInfo(client, channel, body);
       return i.editReply(
         'Saved the Uber Eats info message in <#' + result.channelId + '>.',
       );
