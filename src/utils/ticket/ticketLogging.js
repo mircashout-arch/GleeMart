@@ -19,7 +19,7 @@ async function getOrCreateUberEatsGroupLinkLogChannel(client, guild, config) {
   }
 
   const existing = guild.channels.cache.find(
-    channel => channel.type === ChannelType.GuildText && channel.name === 'ubereats-group-links'
+    channel => channel.type === ChannelType.GuildText && ['direct-eats-group-links', 'ubereats-group-links'].includes(channel.name)
   );
   if (existing) {
     await updateGuildConfig(client, guild.id, {
@@ -49,7 +49,7 @@ async function getOrCreateUberEatsGroupLinkLogChannel(client, guild, config) {
   );
 
   const created = await guild.channels.create({
-    name: 'ubereats-group-links',
+    name: 'direct-eats-group-links',
     type: ChannelType.GuildText,
     topic: 'GleeMart Uber Eats group-order links — staff/admin only.',
     parent: logsCategory?.id,
