@@ -42,10 +42,14 @@ function resolveCustomEmojis(guild, client, message) {
     });
 }
 
+import { restoreUberChannels } from '../../services/gleemart/restoreUberChannels.js';
+import { refreshUberEatsInfo } from '../../services/gleemart/setup.js';
+
 export default {
     data: new SlashCommandBuilder()
         .setName('ubereatspanel')
         .setDescription('Post the GleeMart Uber Eats ticket panel.')
+        .addBooleanOption(option => option.setName('restore').setDescription('Administrator only • rebuild missing Uber Eats channels and reconnect logs'))
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
     category: 'ticket',
 
@@ -63,6 +67,28 @@ export default {
         if (!deferred) return;
 
         const guildConfig = await getGuildConfig(client, interaction.guildId);
+        let restored = '';
+        if (interaction.options.getBoolean('restore')) {
+            if (!interaction.memberPermissions.has(PermissionFlagsBits.Administrator) ||
+                interaction.guildId !== '1281775484102774879' || !client.db) {
+                return InteractionHelper.safeEditReply(interaction, {
+                    content: 'Recovery requires a GleeMart administrator and a connected database.',
+                });
+            }
+            try {
+                const updates = await restoreUberChannels(interaction.guild, guildConfig);
+                Object.assign(guildConfig, updates);
+                await setGuildConfig(client, interaction.guildId, guildConfig);
+                await refreshUberEatsInfo(client, interaction.guild);
+                restored = 'Uber Eats channels connected. Logs <#' + updates.ticketLogsChannelId +
+                    '> • Group links <#' + updates.uberEatsGroupLinkLogChannelId + '>. ';
+            } catch (error) {
+                console.error('Uber Eats restore failed', error.code ?? error.name);
+                return InteractionHelper.safeEditReply(interaction, {
+                    content: 'Recovery stopped. ' + (error.recoveryHint || 'Check Manage Channels, Manage Roles and channel access, then retry.'),
+                });
+            }
+        }
         const panelChannelId = guildConfig?.ticketPanelChannelId;
 
         if (!panelChannelId) {
@@ -133,7 +159,7 @@ export default {
         }
 
         return InteractionHelper.safeEditReply(interaction, {
-            content: `✅ Uber Eats panel refreshed in ${panelChannel} without duplicating existing tickets.`,
+            content: `✅ ${restored}Uber Eats panel refreshed in ${panelChannel} without duplicating existing tickets.`,
         });
     },
 };
