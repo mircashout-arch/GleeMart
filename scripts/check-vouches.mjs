@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Collection, Events } from 'discord.js';
 import { PGlite } from '@electric-sql/pglite';
-import { installVouches } from '../src/vouches.js';
+import { installVouches, photoVouchModal } from '../src/vouches.js';
 
 test('private review, staff authorization, replay and daily credit', async (t) => {
   const db = new PGlite();
@@ -125,13 +125,32 @@ test('private review, staff authorization, replay and daily credit', async (t) =
   await decide(reviews[1], 'Decline');
   assert.equal(posts.length, 1);
   assert.match(dms.at(-1).embeds[0].title, /Declined/);
-  await submit('12');
+  const ticket = (id, service) =>
+    client.submitTicketVouch(
+      {
+        guildId,
+        guild,
+        channelId: id,
+        user,
+        fields: { getUploadedFiles: () => attachments },
+      },
+      service,
+    );
+  for (const service of ['Direct Eats', 'Lyft'])
+    assert.equal(
+      photoVouchModal('test', service).toJSON().components[0].component.type,
+      19,
+    );
+  await ticket('12', 'Direct Eats');
+  assert.match(await ticket('12', 'Direct Eats'), /already/);
+  assert.equal(reviews.length, 3);
+  assert.equal(posts.length, 1);
   await decide(reviews[2]);
   assert.match(posts[1].embeds[0].description, /1\/5/);
   await db.query(
     "UPDATE reviewed_vouches SET credited_at=credited_at-interval '25 hours'",
   );
-  await submit('13');
+  await ticket('13', 'Lyft');
   await decide(reviews[3]);
   assert.match(posts[2].embeds[0].description, /2\/5/);
   for (let n = 3; n <= 6; n++) {
