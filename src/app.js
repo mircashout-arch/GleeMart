@@ -9,6 +9,7 @@ import cron from 'node-cron';
 import config from './config/application.js';
 import { installVouches } from './vouches.js';
 import { initializeDatabase, pgDb } from './utils/database.js';
+import { ensureDirectSuccess } from './services/gleemart/directSuccess.js';
 import { refreshDirectEatsPosts } from './services/gleemart/uberInfo.js';
 import { getGuildConfig } from './services/config/guildConfig.js';
 import { getServerCounters, saveServerCounters, updateCounter } from './services/serverstatsService.js';
@@ -96,6 +97,7 @@ class TitanBot extends Client {
       this.once('clientReady', async () => {
         const guild = this.guilds.cache.get('1281775484102774879');
         if (!guild) return;
+        ensureDirectSuccess(this, guild).catch(error => logger.error('Direct Eats success channel setup failed', error.message));
         try {
           await refreshDirectEatsPosts(this, guild, await getGuildConfig(this, guild.id));
         } catch (error) {
@@ -471,4 +473,3 @@ try {
 }
 
 export default TitanBot;
-
