@@ -9,7 +9,7 @@ import { createTicket, closeTicket, claimTicket, updateTicketPriority } from '..
 import { getTicketData, saveTicketData } from '../utils/database.js';
 import { getState, updateState } from '../services/gleemart/state.js';
 import { queueVipReward } from '../services/gleemart/rewards.js';
-import { getGmChannel } from '../services/gleemart/common.js';
+import { postDirectSuccess } from '../services/gleemart/directSuccess.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
 import { logTicketEvent, logUberEatsGroupLink } from '../utils/ticket/ticketLogging.js';
 import { logger } from '../utils/logger.js';
@@ -44,7 +44,6 @@ import {
   buildUberEatsOrderPlacedStaffButton,
   buildUberEatsOrderPlacedEmbed,
   buildUberEatsPlacingOrderEmbed,
-  buildUberEatsProofEmbed,
 } from '../utils/uberEatsFlowExtras.js';
 
 function escapeHtml(text) {
@@ -1012,11 +1011,14 @@ const uberEatsOrderPlacedModalHandler = {
         const placingMessage = await interaction.channel.messages.fetch(flow.placingMessageId).catch(() => null);
         await placingMessage?.edit({ components: [] }).catch(() => null);
       }
+      let notice = '';
       try {
-      const proofChannel = await getGmChannel(client, interaction.guild, 'proof');
-      if (proofChannel?.isTextBased()) await proofChannel.send({ embeds: [buildUberEatsProofEmbed(interaction.guild, { ...flow, userId: context.ticketData.userId }, trackingLink)] }).catch((error) => logger.warn('Could not post Uber Eats proof:', { error: error.message }));
-      } catch (error) { logger.warn('Could not post Uber Eats proof:', { error: error.message }); }
-      await interaction.editReply({ content: 'Order marked placed. Tracking link posted to the customer. ' + commissionStatus });
+        await postDirectSuccess(client, interaction.guild, interaction.channelId, updatedFlow);
+      } catch (error) {
+        logger.warn('Direct Eats success post failed', { code: error.code, reason: error.message });
+        notice = ' Success post failed. Check channel permissions. Do not place the order again.';
+      }
+      await interaction.editReply({ content: 'Order marked placed. Tracking link posted to the customer. ' + commissionStatus + notice });
     } catch (error) {
       await handleInteractionError(interaction, error, { type: 'modal', customId: interaction.customId, handler: 'ubereats_order_placed' });
     }
